@@ -103,7 +103,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .gantt-leyenda i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
 .gantt-wrap{overflow:auto;max-height:calc(100vh - 230px)}
 /* Gantt: la página no se desplaza; la tabla ocupa el alto disponible y tiene su propio scroll */
-main.gantt-activa{overflow:hidden;display:flex;flex-direction:column}
+main.gantt-activa{overflow:hidden;display:flex;flex-direction:column;scrollbar-width:none}
+main.gantt-activa::-webkit-scrollbar{display:none}
 main.gantt-activa > .vistas{flex:0 0 auto}
 main.gantt-activa > .gantt-vista{flex:1;min-height:0;display:flex;flex-direction:column}
 main.gantt-activa .gantt-vista > .card:last-child{flex:1;min-height:0;display:flex;flex-direction:column;margin-bottom:0}
