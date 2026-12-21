@@ -227,37 +227,6 @@ async function cargarTodo() {
   }
 }
 
-// Al cambiar de cotización se relee su programación desde Google (con mensaje de carga).
-// Si hay cambios aún guardándose, no se relee para no pisarlos.
-async function refrescarCot(id) {
-  state.sel = id; state.vista = 'cot';
-  const c = state.cotizaciones.find(x => x.id === id);
-  if (!c || pendientes > 0) { render(); return; }
-  cargandoVisible(true);
-  let plan;
-  try {
-    plan = await llamar('cargar');
-  } catch (err) {
-    cargandoVisible(false); render();
-    setGuardado('Sin conexión: se muestra la última carga');
-    return;
-  }
-  cargandoVisible(false);
-  const txt = (plan.datos || {})[id];
-  if (txt) {
-    const s = JSON.parse(txt);
-    c.estado = s.estado || c.estado;
-    c.cierre = s.cierre || undefined;
-    c.rondas = s.rondas || [];
-    (s.productos || []).forEach(sp => {
-      const p = c.productos.find(x => x.id === sp.id);
-      if (p) Object.assign(p, sp, { palosRuma: p.palosRuma, rumasDef: p.rumasDef }); else c.productos.push(sp);
-    });
-  }
-  setGuardado('Conectado');
-  render();
-}
-
 // Pantalla de error de conexión: conserva la clave y permite reintentar
 function pantallaConexion(detalle) {
   document.getElementById('lista').innerHTML = '';
@@ -685,7 +654,7 @@ document.getElementById('main').addEventListener('keydown', e => {
 
 document.getElementById('lista').addEventListener('click', e => {
   const el = e.target.closest('[data-act="selCot"]');
-  if (el) refrescarCot(el.dataset.id);
+  if (el) { state.sel = el.dataset.id; state.vista = 'cot'; render(); }
 });
 
 document.getElementById('main').addEventListener('input', e => {
@@ -784,7 +753,7 @@ if (clave) cargarTodo(); else pantallaClave();
 </script>
 <div id="cargandoOverlay"><div class="card card-body border-0 shadow text-center px-5 py-4">
   <div class="spinner-border text-success mb-2" role="status"></div>
-  <div><b>Cargando datos desde Google…</b></div>
+  <div><b>Cargando información…</b></div>
 </div></div>
 </body>
 </html>
