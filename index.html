@@ -102,6 +102,12 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .gantt-leyenda{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin-bottom:10px}
 .gantt-leyenda i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
 .gantt-wrap{overflow:auto;max-height:calc(100vh - 230px)}
+/* Gantt: la página no se desplaza; la tabla ocupa el alto disponible y tiene su propio scroll */
+main.gantt-activa{overflow:hidden;display:flex;flex-direction:column}
+main.gantt-activa > .vistas{flex:0 0 auto}
+main.gantt-activa > .gantt-vista{flex:1;min-height:0;display:flex;flex-direction:column}
+main.gantt-activa .gantt-vista > .card:last-child{flex:1;min-height:0;display:flex;flex-direction:column;margin-bottom:0}
+main.gantt-activa .gantt-vista > .card:last-child > .gantt-wrap{flex:1;min-height:0;max-height:none}
 .gantt{font-size:12px;border-collapse:separate;border-spacing:0;border-top:1px solid #BFBFBF;border-left:1px solid #BFBFBF}
 .gantt th,.gantt td{border-right:1px solid #BFBFBF;border-bottom:1px solid #BFBFBF}
 .gantt thead th{position:sticky;top:0;z-index:3;background:#EAF8F0}
@@ -514,6 +520,7 @@ function renderLista() {
 function render() {
   if (!clave) { pantallaClave(); return; }
   renderLista();
+  document.getElementById('main').classList.toggle('gantt-activa', state.vista === 'gantt');
   if (state.vista === 'mant') { renderMant(); return; }
   if (state.vista !== 'cot') { document.getElementById('main').innerHTML = navHTML() + resumenHTML(); return; }
   const c = cot();
@@ -762,7 +769,7 @@ function ganttHTML() {
   const tabla = filasMostrar.length
     ? `<div class="card card-body border-0 shadow-sm mb-3"><div class="gantt-wrap"><table class="gantt">${cab}<tbody>${cuerpo}</tbody></table></div></div>`
     : `<div class="card card-body border-0 shadow-sm mb-3 hint">Sin planificación para los proyectos seleccionados.</div>`;
-  return `<h2 class="rt">Gantt por proyecto</h2>${filtro}${tabla}`;
+  return `<div class="gantt-vista"><h2 class="rt">Gantt por proyecto</h2>${filtro}${tabla}</div>`;
 }
 function resumenHTML() {
   if (state.vista === 'carga') return cargaHTML();
