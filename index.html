@@ -125,16 +125,30 @@ const llaveProd = (producto, diametro, largo) =>
 const setGuardado = t => { const el = document.getElementById('guardado'); if (el) el.textContent = t; };
 
 /* ---------- Datos: lectura desde Google ---------- */
-async function llamar(accion) {
-  const url = API + '?' + new URLSearchParams({ accion, clave });
-  const r = await fetch(url);
-  return r.json();
+function llamar(accion) {
+  return new Promise((resolve, reject) => {
+    const cb = 'cb_' + Math.random().toString(36).slice(2);
+    const s = document.createElement('script');
+    const limpiar = () => { clearTimeout(t); delete window[cb]; s.remove(); };
+    const t = setTimeout(() => { limpiar(); reject(new Error('tiempo agotado')); }, 25000);
+    window[cb] = d => { limpiar(); resolve(d); };
+    s.onerror = () => { limpiar(); reject(new Error('no se pudo cargar desde Google')); };
+    s.src = API + '?' + new URLSearchParams({ accion, clave, callback: cb });
+    document.body.appendChild(s);
+  });
 }
 
 async function cargarTodo() {
   state.cargando = true; state.error = ''; render();
+  let prod, cots, plan;
   try {
-    const [prod, cots, plan] = await Promise.all([llamar('productos'), llamar('cotizaciones'), llamar('cargar')]);
+    [prod, cots, plan] = await Promise.all([llamar('productos'), llamar('cotizaciones'), llamar('cargar')]);
+  } catch (err) {
+    state.cargando = false;
+    pantallaConexion(err.message);
+    return;
+  }
+  try {
     if (!cots.ok) {
       clave = ''; localStorage.removeItem('programacion_clave');
       state.cargando = false; pantallaClave('Clave incorrecta'); return;
@@ -197,9 +211,20 @@ async function cargarTodo() {
     setGuardado('Conectado');
     render();
   } catch (err) {
-    state.cargando = false; state.error = 'No se pudo conectar con Google';
-    pantallaClave(state.error);
+    state.cargando = false;
+    pantallaConexion('Error al leer los datos: ' + err.message);
   }
+}
+
+// Pantalla de error de conexión: conserva la clave y permite reintentar
+function pantallaConexion(detalle) {
+  document.getElementById('lista').innerHTML = '';
+  document.getElementById('main').innerHTML = `
+    <div class="card card-body border-0 shadow-sm" style="max-width:420px;margin:60px auto">
+      <h3>No se pudieron cargar los datos</h3>
+      <div class="hint mb-2">${esc(detalle || '')}</div>
+      <button class="btn btn-primary w-100" data-act="reintentar">Reintentar</button>
+    </div>`;
 }
 
 // Guarda la cotización completa en la hoja de planificación
@@ -549,6 +574,7 @@ document.getElementById('main').addEventListener('click', e => {
     clave = v; localStorage.setItem('programacion_clave', v);
     cargarTodo(); return;
   }
+  if (act === 'reintentar') { cargarTodo(); return; }
   if (act === 'vista') { state.vista = b.dataset.v; render(); return; }
   if (act === 'newCot') {
     const nueva = { id: uid(), nueva: true, numero: '', anio: new Date().getFullYear(), estado: 'Abierta', origen: null, cliente: '', productos: [], rondas: [] };
