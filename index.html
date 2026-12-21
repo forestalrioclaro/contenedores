@@ -234,6 +234,10 @@ async function cargarTodo() {
       if (s.nueva && !s.eliminada) porCot[id] = Object.assign({ id, origen: null }, s);
     });
     // Cotizaciones sin programación guardada: se crean sus 3 rondas y se guardan en la hoja
+    // Tipo de producto (RD, RDI, RC...): si viene guardado sin tipo, se toma del código del producto (p_TIPO_...)
+    Object.values(porCot).forEach(c => c.productos.forEach(p => {
+      if (!p.familia) { const m = /^p_([A-Za-z]+)/.exec(p.id || ''); if (m) p.familia = m[1].toUpperCase(); }
+    }));
     // País de destino: se completa una vez desde el listado de exportación y queda guardado en la hoja
     const importarPais = [];
     Object.values(porCot).forEach(c => { if (!c.pais && PAIS_IMPORTADO[c.id]) { c.pais = PAIS_IMPORTADO[c.id]; importarPais.push(c); } });
