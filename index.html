@@ -69,8 +69,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .table input.dt{width:118px;text-align:left}
 .table input.txt{width:130px;text-align:left}
 .table input.num{width:74px}
-#cargandoOverlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(242,242,242,.75);z-index:2000}
+#cargandoOverlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(40,40,40,.18);z-index:2000}
 #cargandoOverlay.show{display:flex}
+.cargando-caja{display:inline-flex;align-items:center;gap:12px;background:#fff;border:2px solid #00B255;border-radius:12px;padding:14px 26px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-family:Lato,sans-serif;font-weight:700;color:#333;font-size:1rem}
+.cargando-caja .spinner-border{color:#00B255}
 </style>
 </head>
 <body>
@@ -86,9 +88,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <div id="lista" class="list-group list-group-flush"></div>
 </aside>
 <main id="main"></main>
-<div id="cargandoOverlay"><div class="card card-body border-0 shadow text-center px-5 py-4">
-  <div class="spinner-border text-success mb-2" role="status"></div>
-  <div><b>Cargando información…</b></div>
+<div id="cargandoOverlay"><div class="cargando-caja">
+  <div class="spinner-border spinner-border-sm" role="status"></div><span>Cargando información…</span>
 </div></div>
 
 <script>
