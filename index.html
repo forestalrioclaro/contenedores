@@ -614,7 +614,7 @@ function render() {
   const despTot = tots.reduce((a, x) => a + x.desp, 0);
   const pctD = pedTot ? Math.round(despTot / pedTot * 100) : 0;
   const CIRC = 2 * Math.PI * 42;
-  const colAnillo = pctD >= 100 ? '#00B255' : pctD >= 50 ? '#24B1E7' : '#BD2C2C';
+  const colAnillo = '#6B6C6F'; // gris neutro para el arco, sea cual sea el avance
   const anillo = `<div class="anillo-box"><div class="anillo" title="Despachado ${fmt(despTot)} de ${fmt(pedTot)} uds">
       <svg viewBox="0 0 100 100"><circle class="pista" cx="50" cy="50" r="42"/>
       <circle class="arco" cx="50" cy="50" r="42" stroke="${colAnillo}" stroke-dasharray="${Math.min(pctD, 100) / 100 * CIRC} ${CIRC}" transform="rotate(-90 50 50)"/></svg>
