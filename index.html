@@ -398,20 +398,16 @@ function render() {
 
   const cer = c.estado === 'Cerrada';
   const saldoTot = saldoTotal(c);
-  const barraEstado = cer
-    ? `<div class="card card-body border-0 shadow-sm mb-3 estado position-relative">
-         <span class="chip cerr">Cerrada</span>
-         <span>Cerrada el ${c.cierre ? c.cierre.fecha : ''} · saldo al cierre: <b>${fmt(c.cierre ? c.cierre.saldo : 0)}</b> uds</span>
-         <button class="btn btn-outline-dark btn-sm" data-act="reabrir">Reabrir</button>
-         <button class="btn btn-outline-danger btn-sm position-absolute top-0 end-0 m-2" data-act="eliminar" title="Eliminar cotización" aria-label="Eliminar cotización"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.2a1 1 0 0 0 1 .8h4.6a1 1 0 0 0 1-.8L12 4"/><path d="M6.5 7v4.5M9.5 7v4.5"/></svg></button>
-       </div>`
-    : `<div class="card card-body border-0 shadow-sm mb-3 estado position-relative">
-         <span class="chip">Abierta</span>
-         <span>Saldo por despachar: <b>${fmt(saldoTot)}</b> uds</span>
-         <button class="btn btn-primary btn-sm" data-act="cerrar">Cerrar pedido o orden</button>
-         <button class="btn btn-outline-danger btn-sm position-absolute top-0 end-0 m-2" data-act="eliminar" title="Eliminar cotización" aria-label="Eliminar cotización"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.2a1 1 0 0 0 1 .8h4.6a1 1 0 0 0 1-.8L12 4"/><path d="M6.5 7v4.5M9.5 7v4.5"/></svg></button>
+  const trash = `<button class="btn btn-outline-danger btn-sm" data-act="eliminar" title="Eliminar cotización" aria-label="Eliminar cotización"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.2a1 1 0 0 0 1 .8h4.6a1 1 0 0 0 1-.8L12 4"/><path d="M6.5 7v4.5M9.5 7v4.5"/></svg></button>`;
+  const accion = cer
+    ? `<button class="btn btn-outline-dark btn-sm" data-act="reabrir">Reabrir</button>`
+    : `<button class="btn btn-primary btn-sm" data-act="cerrar">Cerrar pedido o orden</button>`;
+  const barraEstado = `<div class="card card-body border-0 shadow-sm mb-3 estado">
+         ${cer
+           ? `<span class="chip cerr">Cerrada</span><span>Cerrada el ${c.cierre ? c.cierre.fecha : ''} · saldo al cierre: <b>${fmt(c.cierre ? c.cierre.saldo : 0)}</b> uds</span>`
+           : `<span class="chip">Abierta</span><span>Saldo por despachar: <b>${fmt(saldoTot)}</b> uds</span>`}
        </div>`;
-  m.innerHTML = `${navHTML()}${barraEstado}
+  m.innerHTML = `${navHTML(accion + trash)}${barraEstado}
     <fieldset ${cer ? 'disabled' : ''} class="fs">
     <div class="titulo">
       <label>Año<input style="width:80px" data-act="cotCampo" data-f="anio" value="${esc(c.anio)}"></label>
@@ -460,10 +456,10 @@ const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto'
 const mesTxt = k => { const [y, m] = k.split('-'); return MESES[+m - 1] + ' ' + y; };
 const etiqCot = c => (c.numero ? 'N° ' + esc(c.numero) : '(sin N°)');
 
-function navHTML() {
+function navHTML(acciones = '') {
   const ops = [['cot','Cotizaciones'], ['prog','Contenedores programados'], ['real','Contenedores enviados'], ['uds','Unidades por producto'], ['mant','Mantenedor de productos']];
   return `<div class="vistas">${ops.map(([v, t]) =>
-    `<button class="btn btn-sm ${state.vista === v ? 'btn-primary' : 'btn-outline-dark'}" data-act="vista" data-v="${v}">${t}</button>`).join('')}</div>`;
+    `<button class="btn btn-sm ${state.vista === v ? 'btn-primary' : 'btn-outline-dark'}" data-act="vista" data-v="${v}">${t}</button>`).join('')}${acciones ? `<div class="ms-auto d-flex gap-2 align-items-center">${acciones}</div>` : ''}</div>`;
 }
 function resumenHTML() {
   return state.vista === 'uds' ? resumenUds() : resumenMeses(state.vista);
