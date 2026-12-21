@@ -221,7 +221,9 @@ async function cargaMasiva(file) {
       nueva: true, productos, rondas: rondasIniciales() });
   });
   if (!nuevas.length) {
-    setGuardado(`No hay cotizaciones nuevas. Ya registradas: ${resumen.ya} · eliminadas: ${resumen.eliminadas} · no vendidas: ${resumen.noVendidas} · vendidas antes de 2026: ${resumen.otroAnio} · sin líneas: ${resumen.sinItems}`);
+    const msg = `No se agregó ninguna cotización.\nYa registradas: ${resumen.ya}\nEliminadas: ${resumen.eliminadas}\nNo vendidas: ${resumen.noVendidas}\nVendidas antes de 2026: ${resumen.otroAnio}\nSin líneas de producto: ${resumen.sinItems}`;
+    setGuardado('No hay cotizaciones nuevas');
+    alert(msg);
     return;
   }
   const lista = nuevas.slice(0, 8).map(c => c.numero).join(', ') + (nuevas.length > 8 ? '…' : '');
