@@ -108,7 +108,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script>
 /* ---------- Conexión con Google (Apps Script + hojas de Google) ---------- */
 const API = 'https://script.google.com/macros/s/AKfycbw6r0zxG_1CQaxps5fUYpXgAN6GupEvVA4Rj73DVtretPlXS6STjsMK6MkcCDWrEDem/exec';
-const state = { sel: null, vista: 'cot', cotizaciones: [], cargando: false, error: '', maestro: [], mantCambios: {}, mantQ: '', mesSel: null };
+const state = { sel: null, vista: 'cot', cotizaciones: [], cargando: false, error: '', maestro: [], mantCambios: {}, mantQ: '', mesSel: null, famFiltro: '' };
 let clave = localStorage.getItem('programacion_clave') || '';
 
 /* ---------- Utilidades ---------- */
@@ -201,7 +201,7 @@ async function cargarTodo() {
       let p = c.productos.find(x => x.id === pid);
       if (!p) {
         const m = maestro[llaveProd(l.PRODUCTO, l.DIAMETRO, largo)] || { palos: 0, bancos: 0 };
-        p = { id: pid, nombre: String(l.DIAMETRO).trim(), largo, palosRuma: m.palos, rumasDef: m.bancos, pedido: 0 };
+        p = { id: pid, nombre: String(l.DIAMETRO).trim(), largo, familia: String(l.PRODUCTO || '').split('_')[0].trim().toUpperCase(), palosRuma: m.palos, rumasDef: m.bancos, pedido: 0 };
         c.productos.push(p);
       }
       p.pedido += aNumero(l.PEDIDO_UDS);
@@ -544,22 +544,26 @@ function resumenMeses(modo) {
 }
 // Vista 3: cada proyecto ocupa 3 líneas (Solicitado, Enviado, Faltante); productos en columnas
 function resumenUds() {
+  const f = state.famFiltro;
+  const enFiltro = p => !f || p.familia === f;
+  const familias = [...new Set(state.cotizaciones.flatMap(c => c.productos.map(p => p.familia).filter(Boolean)))].sort();
+  const cotsV = state.cotizaciones.filter(c => c.productos.some(enFiltro));
   const cols = [];
-  state.cotizaciones.forEach(c => c.productos.forEach(p => {
+  cotsV.forEach(c => c.productos.filter(enFiltro).forEach(p => {
     const k = p.nombre + '|' + p.largo;
     if (!cols.some(x => x.k === k)) cols.push({ k, nombre: p.nombre, largo: p.largo });
   }));
   const celda = (c, col) => {
-    const p = c.productos.find(x => x.nombre + '|' + x.largo === col.k);
+    const p = c.productos.find(x => x.nombre + '|' + x.largo === col.k && enFiltro(x));
     if (!p) return null;
     const desp = despDe(c, p);
     return { sol: p.pedido, env: desp, falt: p.pedido - desp };
   };
-  const sumas = cols.map(col => state.cotizaciones.map(c => celda(c, col)).filter(Boolean)
+  const sumas = cols.map(col => cotsV.map(c => celda(c, col)).filter(Boolean)
     .reduce((a, x) => ({ sol: a.sol + x.sol, env: a.env + x.env, falt: a.falt + x.falt }), { sol: 0, env: 0, falt: 0 }));
   const LINEAS = [['Solicitado', 'sol'], ['Enviado', 'env'], ['Faltante', 'falt']];
   const clase = (key, v) => key === 'falt' && v < 0 ? 'neg' : '';
-  const cuerpo = state.cotizaciones.map(c => LINEAS.map(([lab, key], i) => `<tr>
+  const cuerpo = cotsV.map(c => LINEAS.map(([lab, key], i) => `<tr>
       ${i === 0 ? `<td class="l fija1" rowspan="3">${etiqCot(c)} · ${esc(c.cliente) || '(sin cliente)'}</td>` : ''}
       <td class="l lab fija2">${lab}</td>
       ${cols.map((col, i) => {
@@ -572,8 +576,12 @@ function resumenUds() {
       <td class="l lab fija2">${lab}</td>
       ${sumas.map((s, i) => `<td class="${clase(key, s[key])}${i % 2 ? ' alt' : ''}">${fmt(s[key])}</td>`).join('')}
     </tr>`).join('');
+  const opciones = `<option value="">Todos los tipos</option>` + familias.map(x => `<option value="${esc(x)}" ${x === f ? 'selected' : ''}>${esc(x)}</option>`).join('');
   return `
-    <h2 class="rt">Unidades por producto</h2>
+    <div class="d-flex align-items-center gap-3 flex-wrap mb-2">
+      <h2 class="rt mb-0">Unidades por producto</h2>
+      <select class="form-select form-select-sm" data-act="famFiltro" style="width:auto">${opciones}</select>
+    </div>
     <div class="card card-body border-0 shadow-sm mb-3"><div class="wrap wrap-uds">
       <table class="table table-sm table-bordered align-middle mb-0">
         <thead><tr><th class="l fija1">Proyecto</th><th class="l fija2">Concepto</th>${cols.map((col, i) => `<th class="${i % 2 ? 'alt' : ''}">${esc(col.nombre)} x ${coma(col.largo)}</th>`).join('')}</tr></thead>
@@ -703,6 +711,7 @@ document.getElementById('main').addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.act === 'mantCampo') { mantCambiar(t); return; }
   if (t.dataset.act === 'mesSel') { state.mesSel = t.value || null; render(); return; }
+  if (t.dataset.act === 'famFiltro') { state.famFiltro = t.value; render(); return; }
   const c = cot();
   if (!c || !t.dataset.act) return;
   const act = t.dataset.act;
