@@ -227,6 +227,8 @@ async function cargaMasiva(file) {
   const lista = nuevas.slice(0, 8).map(c => c.numero).join(', ') + (nuevas.length > 8 ? '…' : '');
   if (!confirm(`Se registrarán ${nuevas.length} cotizaciones nuevas (${lista}). ¿Continuar?`)) { setGuardado('Carga cancelada'); return; }
   nuevas.forEach(c => { state.cotizaciones.push(c); guardarCot(c); });
+  state.resumenCarga = nuevas;
+  state.vista = 'carga';
   setGuardado(`Se registraron ${nuevas.length} cotizaciones nuevas`);
   render();
 }
@@ -589,7 +591,24 @@ function navHTML(acciones = '') {
   return `<div class="vistas">${ops.map(([v, t]) =>
     `<button class="btn btn-sm ${state.vista === v ? 'btn-primary' : 'btn-outline-dark'}" data-act="vista" data-v="${v}">${t}</button>`).join('')}${acciones ? `<div class="ms-auto d-flex gap-2 align-items-center">${acciones}</div>` : ''}</div>`;
 }
+// Resumen de lo que agregó la carga masiva
+function cargaHTML() {
+  const L = state.resumenCarga || [];
+  const filas = L.map(c => `<tr><td class="l"><b>N° ${esc(c.numero)}</b></td><td class="l">${esc(c.cliente) || '(sin cliente)'}</td><td class="l">${esc(c.pais) || '–'}</td><td>${c.anio}</td><td class="l">${c.productos.map(p => `${esc(p.familia) || '–'} · ${esc(p.nombre)} x ${coma(p.largo)}: ${fmt(p.pedido)} uds`).join('<br>')}</td></tr>`).join('');
+  const total = L.reduce((s, c) => s + c.productos.reduce((a, p) => a + p.pedido, 0), 0);
+  return `
+    <h2 class="rt">Carga masiva: ${L.length} cotizaciones agregadas</h2>
+    <div class="card card-body border-0 shadow-sm mb-3"><div class="wrap">
+      <table class="table table-sm table-bordered align-middle mb-0">
+        <thead><tr><th class="l">N° cotización</th><th class="l">Cliente</th><th class="l">País</th><th>Año</th><th class="l">Productos (uds pedidas)</th></tr></thead>
+        <tbody>${filas || '<tr><td colspan="5" class="l hint">Sin cotizaciones</td></tr>'}</tbody>
+        <tfoot><tr><td class="l" colspan="4">Total unidades pedidas</td><td class="l"><b>${fmt(total)}</b></td></tr></tfoot>
+      </table>
+    </div></div>
+    <button class="btn btn-primary btn-sm" data-act="cerrarCarga">Volver a cotizaciones</button>`;
+}
 function resumenHTML() {
+  if (state.vista === 'carga') return cargaHTML();
   return state.vista === 'uds' ? resumenUds() : resumenMeses(state.vista);
 }
 // Vistas 1 y 2: meses (filas) × proyectos (columnas)
@@ -848,6 +867,7 @@ document.getElementById('main').addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (!b || b.tagName === 'INPUT' || b.tagName === 'SELECT') return;
   const act = b.dataset.act;
+  if (act === 'cerrarCarga') { state.vista = 'cot'; render(); return; }
 
   if (act === 'entrar') {
     const v = (document.getElementById('clave').value || '').trim();
