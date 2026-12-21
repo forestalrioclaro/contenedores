@@ -61,6 +61,13 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .table td{text-align:right;white-space:nowrap;vertical-align:middle}
 .table th.l,.table td.l{text-align:left}
 .table td.c{text-align:center}
+/* Vista unidades: encabezado, proyecto y concepto quedan fijos al hacer scroll */
+.wrap-uds{max-height:calc(100vh - 150px);overflow:auto}
+.wrap-uds thead th{position:sticky;top:0;z-index:3}
+.wrap-uds .fija1,.wrap-uds .fija2{position:sticky;background:#fff;z-index:2}
+.wrap-uds thead .fija1,.wrap-uds thead .fija2{background:#f2f2f2;z-index:4}
+.wrap-uds .fija1{left:0;min-width:270px;max-width:270px;white-space:normal}
+.wrap-uds .fija2{left:270px;min-width:95px}
 .table tfoot td{font-weight:700;background:#f2f2f2}
 .table .lab{color:var(--ink2);font-size:12px;text-align:left}
 .table input{font:inherit;border:1px solid #CFEBDB;background:#EAF8F0;padding:2px 4px;width:78px;text-align:right;border-radius:4px}
@@ -551,23 +558,23 @@ function resumenUds() {
   const LINEAS = [['Solicitado', 'sol'], ['Enviado', 'env'], ['Faltante', 'falt']];
   const clase = (key, v) => key === 'falt' && v < 0 ? 'neg' : '';
   const cuerpo = state.cotizaciones.map(c => LINEAS.map(([lab, key], i) => `<tr>
-      ${i === 0 ? `<td class="l" rowspan="3">${etiqCot(c)} · ${esc(c.cliente) || '(sin cliente)'}</td>` : ''}
-      <td class="l lab">${lab}</td>
+      ${i === 0 ? `<td class="l fija1" rowspan="3">${etiqCot(c)} · ${esc(c.cliente) || '(sin cliente)'}</td>` : ''}
+      <td class="l lab fija2">${lab}</td>
       ${cols.map(col => {
         const x = celda(c, col);
         return x ? `<td class="${clase(key, x[key])}">${fmt(x[key])}</td>` : '<td class="c">–</td>';
       }).join('')}
     </tr>`).join('')).join('') || `<tr><td colspan="${2 + cols.length}" class="l hint">Sin cotizaciones</td></tr>`;
   const pie = LINEAS.map(([lab, key], i) => `<tr>
-      ${i === 0 ? '<td class="l" rowspan="3">TOTAL</td>' : ''}
-      <td class="l lab">${lab}</td>
+      ${i === 0 ? '<td class="l fija1" rowspan="3">TOTAL</td>' : ''}
+      <td class="l lab fija2">${lab}</td>
       ${sumas.map(s => `<td class="${clase(key, s[key])}">${fmt(s[key])}</td>`).join('')}
     </tr>`).join('');
   return `
     <h2 class="rt">Unidades por producto</h2>
-    <div class="card card-body border-0 shadow-sm mb-3"><div class="wrap">
+    <div class="card card-body border-0 shadow-sm mb-3"><div class="wrap wrap-uds">
       <table class="table table-sm table-bordered align-middle mb-0">
-        <thead><tr><th class="l">Proyecto</th><th class="l">Concepto</th>${cols.map(col => `<th>${esc(col.nombre)} x ${coma(col.largo)}</th>`).join('')}</tr></thead>
+        <thead><tr><th class="l fija1">Proyecto</th><th class="l fija2">Concepto</th>${cols.map(col => `<th>${esc(col.nombre)} x ${coma(col.largo)}</th>`).join('')}</tr></thead>
         <tbody>${cuerpo}</tbody>
         <tfoot>${pie}</tfoot>
       </table>
