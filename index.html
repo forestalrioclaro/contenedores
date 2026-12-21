@@ -66,6 +66,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .table input{font:inherit;border:1px solid #CFEBDB;background:#EAF8F0;padding:2px 4px;width:78px;text-align:right;border-radius:4px}
 .table input:hover,.table input:focus{border-color:#00B255;background:#fff;outline:none}
 .table input.def{color:#898A8D}
+.table tr.ronda-fila > td{background:#E6F5FB}
+.table tr.ronda-fila input{background:#fff}
 .table input.dt{width:118px;text-align:left}
 .table input.txt{width:130px;text-align:left}
 .table input.num{width:74px}
@@ -361,7 +363,7 @@ function render() {
 
   // Filas de rondas, en el orden de ingreso (como en la hoja)
   const filas = c.rondas.map(r => `
-    <tr>
+    <tr class="ronda-fila">
       <td class="l"><input class="dt" data-act="fecha" data-r="${r.id}" type="date" value="${r.fecha}"></td>
       <td class="c">${semanaISO(r.fecha)}</td>
       <td><input class="num" data-act="ctn" data-r="${r.id}" type="text" inputmode="numeric" value="${nIn(r.ctn)}"></td>
