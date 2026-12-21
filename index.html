@@ -705,7 +705,7 @@ function cargaHTML() {
     </div></div>
     <button class="btn btn-primary btn-sm" data-act="cerrarCarga">Volver a cotizaciones</button>`;
 }
-// Gantt: por semana y proyecto. Verde = despachado; celeste = planificado sin despachar; gris = proyecto cerrado
+// Gantt: por semana y proyecto. Verde = proyecto abierto; gris = proyecto cerrado
 function ganttHTML() {
   const sel = state.ganttSel;
   const visibles = state.cotizaciones.filter(c => !sel || sel.has(c.id));
@@ -729,10 +729,10 @@ function ganttHTML() {
     const d = new Date(claves[0] + 'T00:00:00'), fin = new Date(claves[claves.length - 1] + 'T00:00:00');
     while (d <= fin) { semanas.push(ymd(d)); d.setDate(d.getDate() + 7); }
   }
-  const VERDE = '#00B255', CELESTE = '#24B1E7', GRIS = '#898A8D';
-  // Filtro por color: 'todos', 'verde', 'celeste' o 'gris'. Una celda mixta cuenta para los dos colores que tenga
+  const VERDE = '#00B255', GRIS = '#898A8D';
+  // Filtro por estado del proyecto: 'todos', 'abierto' o 'cerrado'
   const modo = state.ganttColor || 'todos';
-  const tieneColor = (cerrada, v) => ({ verde: !cerrada && v.D > 0, celeste: !cerrada && v.P - v.D > 0, gris: cerrada && (v.P + v.D) > 0 });
+  const tieneColor = (cerrada, v) => ({ abierto: !cerrada && (v.P + v.D) > 0, cerrado: cerrada && (v.P + v.D) > 0 });
   const celdaVisible = (cerrada, v) => modo === 'todos' || tieneColor(cerrada, v)[modo];
   const filasMostrar = filas.filter(f => modo === 'todos' || Object.values(f.celdas).some(v => celdaVisible(f.c.estado === 'Cerrada', v)));
   const nSel = sel ? sel.size : state.cotizaciones.length;
@@ -744,11 +744,10 @@ function ganttHTML() {
         <div class="gantt-lista">${lista}</div>
       </details>
       <div class="mb-2"><label class="small">Mostrar: <select class="form-select form-select-sm d-inline-block" data-act="ganttColor" style="width:auto">
-        ${[['todos', 'Todos los colores'], ['verde', 'Solo despachado (verde)'], ['celeste', 'Solo pendiente (celeste)'], ['gris', 'Solo cerrados (gris)']].map(([v, t]) => `<option value="${v}" ${modo === v ? 'selected' : ''}>${t}</option>`).join('')}
+        ${[['todos', 'Todos los proyectos'], ['abierto', 'Solo abiertos (verde)'], ['cerrado', 'Solo cerrados (gris)']].map(([v, t]) => `<option value="${v}" ${modo === v ? 'selected' : ''}>${t}</option>`).join('')}
       </select></label></div>
       <div class="gantt-leyenda">
-        <span><i style="background:${VERDE}"></i>Planificado y despachado</span>
-        <span><i style="background:${CELESTE}"></i>Planificado, sin despachar</span>
+        <span><i style="background:${VERDE}"></i>Proyecto abierto</span>
         <span><i style="background:${GRIS}"></i>Proyecto cerrado</span>
       </div>
     </div>`;
@@ -758,12 +757,10 @@ function ganttHTML() {
     const celdas = semanas.map(s => {
       const v = f.celdas[s];
       if (!v || !celdaVisible(cerrada, v)) return '<td class="c vacia"></td>';
-      const total = Math.max(v.P, v.D), pend = Math.max(v.P - v.D, 0);
+      const pend = Math.max(v.P - v.D, 0);
       const tit = `Semana del ${s.slice(8)}/${s.slice(5, 7)} · Contenedores ${fmt(v.C)} · Planificado ${fmt(v.P)} · Despachado ${fmt(v.D)} · Pendiente ${fmt(pend)} uds`;
       if (cerrada) return `<td class="c" style="background:${GRIS}" title="${tit}">${fmt(v.C)}</td>`;
-      const pct = total ? v.D / total * 100 : 0;
-      const fondo = pct >= 100 ? VERDE : `linear-gradient(90deg, ${VERDE} 0 ${pct}%, ${CELESTE} ${pct}% 100%)`;
-      return `<td class="c" style="background:${fondo}" title="${tit}">${fmt(v.C)}</td>`;
+      return `<td class="c" style="background:${VERDE}" title="${tit}">${fmt(v.C)}</td>`;
     }).join('');
     return `<tr><td class="nom">N° ${esc(f.c.numero)} · ${esc(f.c.cliente) || '(sin cliente)'}${cerrada ? ' <em>(cerrada)</em>' : ''}
       <div class="hint">Planificado ${fmt(f.totP)} · Despachado ${fmt(f.totD)} · Saldo ${fmt(saldoTotal(f.c))} uds</div></td>${celdas}</tr>`;
