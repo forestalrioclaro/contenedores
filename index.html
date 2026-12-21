@@ -87,7 +87,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script>
 /* ---------- Conexión con Google (Apps Script + hojas de Google) ---------- */
 const API = 'https://script.google.com/macros/s/AKfycbw6r0zxG_1CQaxps5fUYpXgAN6GupEvVA4Rj73DVtretPlXS6STjsMK6MkcCDWrEDem/exec';
-const state = { sel: null, vista: 'cot', cotizaciones: [], cargando: false, error: '' };
+const state = { sel: null, vista: 'cot', cotizaciones: [], cargando: false, error: '', maestro: [], mantCambios: {}, mantQ: '' };
 let clave = localStorage.getItem('programacion_clave') || '';
 
 /* ---------- Utilidades ---------- */
@@ -154,6 +154,7 @@ async function cargarTodo() {
       state.cargando = false; pantallaClave('Clave incorrecta'); return;
     }
     // Maestra: cantidad por banco y bancos por contenedor (pueden estar vacíos)
+    state.maestro = prod.datos || [];
     const maestro = {};
     prod.datos.forEach(p => {
       maestro[llaveProd(p.PRODUCTO, p.DIAMETRO, aNumero(p.LARGO))] = {
@@ -192,7 +193,8 @@ async function cargarTodo() {
       c.rondas = s.rondas || [];
       (s.productos || []).forEach(sp => {
         const p = c.productos.find(x => x.id === sp.id);
-        if (p) Object.assign(p, sp); else c.productos.push(sp);
+        // palos y bancos por defecto vienen de la maestra (no de lo guardado)
+        if (p) Object.assign(p, sp, { palosRuma: p.palosRuma, rumasDef: p.rumasDef }); else c.productos.push(sp);
       });
     });
     // Cotizaciones eliminadas en la app: no se muestran (los datos quedan en la hoja)
@@ -311,6 +313,7 @@ function renderLista() {
 function render() {
   if (!clave) { pantallaClave(); return; }
   renderLista();
+  if (state.vista === 'mant') { renderMant(); return; }
   if (state.vista !== 'cot') { document.getElementById('main').innerHTML = navHTML() + resumenHTML(); return; }
   const c = cot();
   const m = document.getElementById('main');
@@ -458,7 +461,7 @@ const mesTxt = k => { const [y, m] = k.split('-'); return MESES[+m - 1] + ' ' + 
 const etiqCot = c => (c.numero ? 'N° ' + esc(c.numero) : '(sin N°)');
 
 function navHTML() {
-  const ops = [['cot','Cotizaciones'], ['prog','Contenedores programados'], ['real','Contenedores enviados'], ['uds','Unidades por producto']];
+  const ops = [['cot','Cotizaciones'], ['prog','Contenedores programados'], ['real','Contenedores enviados'], ['uds','Unidades por producto'], ['mant','Mantenedor de productos']];
   return `<div class="vistas">${ops.map(([v, t]) =>
     `<button class="btn btn-sm ${state.vista === v ? 'btn-primary' : 'btn-outline-dark'}" data-act="vista" data-v="${v}">${t}</button>`).join('')}</div>`;
 }
@@ -530,6 +533,83 @@ function resumenUds() {
     </div></div>`;
 }
 
+/* ---------- Mantenedor de productos ---------- */
+// Valor a mostrar en un campo: lo escrito (si hay cambio sin guardar) o lo de la hoja
+function mantValor(i, f) {
+  const cam = state.mantCambios[i];
+  if (cam && cam[f] !== undefined) return cam[f];
+  const raw = state.maestro[i][f === 'palos' ? 'CANTIDAD POR BANCO' : 'BANCOS POR CONTENEDOR'];
+  return (raw === '' || raw == null) ? '' : coma(aNumero(raw));
+}
+function renderMant() {
+  document.getElementById('main').innerHTML = navHTML() + `
+    <div class="card card-body border-0 shadow-sm">
+      <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+        <h3 class="m-0 me-auto">Mantenedor de productos</h3>
+        <input id="mantBuscar" class="form-control form-control-sm" style="max-width:280px" placeholder="Buscar producto, diámetro o familia" value="${esc(state.mantQ)}">
+        <button class="btn btn-primary btn-sm" data-act="mantGuardar">Guardar cambios</button>
+        <span id="mantEstado" class="hint"></span>
+      </div>
+      <div class="hint mb-2">Cantidad por banco y bancos por contenedor de cada producto. Vacío = sin definir. Se guardan en la hoja «Productos».</div>
+      <div style="max-height:70vh;overflow:auto"><table class="table table-sm align-middle mb-0" id="mantTabla"></table></div>
+    </div>`;
+  mantTabla();
+  mantEstadoTxt(Object.keys(state.mantCambios).length ? 'Hay cambios sin guardar' : '');
+}
+function mantEstadoTxt(t) { const el = document.getElementById('mantEstado'); if (el) el.textContent = t; }
+function mantTabla() {
+  const q = state.mantQ.trim().toLowerCase();
+  const filas = state.maestro.map((r, i) => i).filter(i => {
+    const r = state.maestro[i];
+    return !q || [r.PRODUCTO, r.ARTICULO, r.DIAMETRO, r['FAMILIA PRODUCTO']].join(' ').toLowerCase().includes(q);
+  });
+  const campo = (i, f) => `<input class="form-control form-control-sm text-end" inputmode="decimal" data-act="mantCampo" data-i="${i}" data-f="${f}" value="${esc(mantValor(i, f))}">`;
+  document.getElementById('mantTabla').innerHTML = `
+    <thead><tr><th>PRODUCTO</th><th>ARTÍCULO</th><th class="text-end">LARGO</th><th>FAMILIA</th><th class="text-end">CANTIDAD POR BANCO</th><th class="text-end">BANCOS POR CONTENEDOR</th></tr></thead>
+    <tbody>${filas.map(i => {
+      const r = state.maestro[i];
+      return `<tr><td>${esc(r.PRODUCTO)}</td><td>${esc(r.ARTICULO)}</td><td class="text-end">${esc(coma(aNumero(r.LARGO)))}</td><td>${esc(r['FAMILIA PRODUCTO'])}</td><td>${campo(i, 'palos')}</td><td>${campo(i, 'bancos')}</td></tr>`;
+    }).join('') || '<tr><td colspan="6" class="hint">Sin productos</td></tr>'}</tbody>`;
+}
+// Guarda lo escrito en el campo (sin volver a dibujar la tabla, para no perder el foco)
+function mantCambiar(t) {
+  const i = Number(t.dataset.i), f = t.dataset.f;
+  state.mantCambios[i] = Object.assign({}, state.mantCambios[i], { [f]: t.value });
+  mantEstadoTxt('Hay cambios sin guardar');
+}
+function mantGuardar() {
+  const idxs = Object.keys(state.mantCambios);
+  if (!idxs.length) { mantEstadoTxt('No hay cambios'); return; }
+  let malo = false;
+  const valor = (cam, f, raw) => {
+    if (cam[f] === undefined) return (raw === '' || raw == null) ? null : aNumero(raw);
+    const t = String(cam[f]).trim();
+    if (t === '') return null;
+    const v = pIn(t);
+    if (isNaN(v) || v < 0) { malo = true; return null; }
+    return v;
+  };
+  const cambios = idxs.map(k => {
+    const r = state.maestro[Number(k)], cam = state.mantCambios[k];
+    return { producto: r.PRODUCTO, diametro: r.DIAMETRO, largo: r.LARGO,
+             palos: valor(cam, 'palos', r['CANTIDAD POR BANCO']), bancos: valor(cam, 'bancos', r['BANCOS POR CONTENEDOR']) };
+  });
+  if (malo) { mantEstadoTxt('Revisa los valores: deben ser números'); return; }
+  mantEstadoTxt('Guardando…');
+  fetch(API, {
+    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ clave, accion: 'guardarProductos', cambios })
+  })
+    .then(r => r.json())
+    .then(j => {
+      if (!j.ok) throw new Error(j.error || 'error');
+      state.mantCambios = {};
+      mantEstadoTxt('Guardado. Recargando…');
+      cargarTodo();
+    })
+    .catch(() => mantEstadoTxt('Error al guardar'));
+}
+
 /* ---------- Eventos ---------- */
 document.getElementById('search').addEventListener('input', renderLista);
 
@@ -542,8 +622,14 @@ document.getElementById('lista').addEventListener('click', e => {
   if (el) { state.sel = el.dataset.id; state.vista = 'cot'; render(); }
 });
 
+document.getElementById('main').addEventListener('input', e => {
+  if (e.target.id === 'mantBuscar') { state.mantQ = e.target.value; mantTabla(); }
+});
+
 document.getElementById('main').addEventListener('change', e => {
-  const t = e.target, c = cot();
+  const t = e.target;
+  if (t.dataset.act === 'mantCampo') { mantCambiar(t); return; }
+  const c = cot();
   if (!c || !t.dataset.act) return;
   const act = t.dataset.act;
   const prod = () => c.productos.find(p => p.id === t.dataset.p);
@@ -583,6 +669,7 @@ document.getElementById('main').addEventListener('click', e => {
     cargarTodo(); return;
   }
   if (act === 'reintentar') { cargarTodo(); return; }
+  if (act === 'mantGuardar') { mantGuardar(); return; }
   if (act === 'vista') { state.vista = b.dataset.v; render(); return; }
   if (act === 'newCot') {
     const nueva = { id: uid(), nueva: true, numero: '', anio: new Date().getFullYear(), estado: 'Abierta', origen: null, cliente: '', productos: [], rondas: rondasIniciales() };
