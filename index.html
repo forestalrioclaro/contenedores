@@ -421,21 +421,23 @@ function render() {
   // Bloque de definición de productos (ARTICULO / LARGO / UDS BANCO / BN/CNT)
   const bloqueProd = P.map(p => `
     <tr>
+      <td class="l">${esc(p.familia) || '–'}</td>
       <td class="l"><input class="txt" data-act="pfield" data-p="${p.id}" data-f="nombre" value="${esc(p.nombre)}"></td>
       <td><input class="num" data-act="pfield" data-p="${p.id}" data-f="largo" type="text" inputmode="decimal" value="${nIn(p.largo)}"></td>
       <td><input class="num" data-act="pfield" data-p="${p.id}" data-f="palosRuma" type="text" inputmode="numeric" value="${nIn(p.palosRuma)}"></td>
       <td><input class="num" data-act="pfield" data-p="${p.id}" data-f="rumasDef" type="text" inputmode="numeric" value="${nIn(p.rumasDef)}"></td>
       <td><button class="btn btn-outline-danger btn-sm py-0" data-act="delProd" data-p="${p.id}" title="Quitar producto">×</button></td>
-    </tr>`).join('') || '<tr><td colspan="5" class="l hint">Sin productos.</td></tr>';
+    </tr>`).join('') || '<tr><td colspan="6" class="l hint">Sin productos.</td></tr>';
 
   // Bloque de orden (ARTICULO / LARGO / CANTIDAD) con lo programado para comparar
   const bloqueOrden = T.map(t => `
     <tr>
+      <td class="l">${esc(t.p.familia) || '–'}</td>
       <td class="l">${esc(t.p.nombre)}</td>
       <td>${coma(t.p.largo)}</td>
       <td><input class="num" data-act="pfield" data-p="${t.p.id}" data-f="pedido" type="text" inputmode="numeric" value="${nIn(t.p.pedido)}"></td>
       <td class="${t.prog > t.p.pedido ? 'warn' : ''}">${fmt(t.prog)}</td>
-    </tr>`).join('') || '<tr><td colspan="4" class="l hint">Sin productos.</td></tr>';
+    </tr>`).join('') || '<tr><td colspan="5" class="l hint">Sin productos.</td></tr>';
 
   const cer = c.estado === 'Cerrada';
   const saldoTot = saldoTotal(c);
@@ -474,7 +476,7 @@ function render() {
       <div class="card card-body border-0 shadow-sm mb-3">
         <h3>Productos</h3>
         <table class="table table-sm table-bordered align-middle mb-0">
-          <thead><tr><th class="l">ARTICULO</th><th>LARGO</th><th>UDS BANCO</th><th>BN/CNT</th><th></th></tr></thead>
+          <thead><tr><th class="l">PRODUCTO</th><th class="l">ARTICULO</th><th>LARGO</th><th>UDS BANCO</th><th>BN/CNT</th><th></th></tr></thead>
           <tbody>${bloqueProd}</tbody>
         </table>
         <div class="acciones"><button class="btn btn-outline-dark btn-sm" data-act="addProd">+ Producto</button></div>
@@ -483,7 +485,7 @@ function render() {
       <div class="card card-body border-0 shadow-sm mb-3">
         <h3>Orden</h3>
         <table class="table table-sm table-bordered align-middle mb-0">
-          <thead><tr><th class="l">ARTICULO</th><th>LARGO</th><th>CANTIDAD</th><th>PROGRAMADO</th></tr></thead>
+          <thead><tr><th class="l">PRODUCTO</th><th class="l">ARTICULO</th><th>LARGO</th><th>CANTIDAD</th><th>PROGRAMADO</th></tr></thead>
           <tbody>${bloqueOrden}</tbody>
         </table>
         <div class="leyenda">Programado en rojo cuando supera la cantidad pedida.</div>
