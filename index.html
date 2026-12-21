@@ -352,7 +352,7 @@ async function cargarTodo() {
     const sinProgramar = Object.values(porCot).filter(c => !guardado[c.id]);
     sinProgramar.forEach(c => { c.rondas = rondasIniciales(); });
     state.cotizaciones = Object.values(porCot);
-    state.sel = state.cotizaciones.length ? state.cotizaciones[0].id : null;
+    state.sel = state.cotizaciones.length ? state.cotizaciones[state.cotizaciones.length - 1].id : null;
     state.cargando = false; cargandoVisible(false);
     setGuardado('Conectado');
     render();
@@ -457,7 +457,7 @@ function totales(c) {
 /* ---------- Render: lista ---------- */
 function renderLista() {
   const q = document.getElementById('search').value.trim().toLowerCase();
-  const items = state.cotizaciones.filter(c => (String(c.numero || '') + ' ' + (c.anio || '') + ' ' + c.cliente).toLowerCase().includes(q));
+  const items = [...state.cotizaciones].reverse().filter(c => (String(c.numero || '') + ' ' + (c.anio || '') + ' ' + c.cliente).toLowerCase().includes(q));
   document.getElementById('lista').innerHTML = items.map(c => `
     <div class="list-group-item list-group-item-action cot ${c.id === state.sel ? 'sel' : ''}" data-act="selCot" data-id="${c.id}">
       <div class="cod">${c.numero ? 'N° ' + esc(c.numero) : '(sin N°)'}${c.anio ? ' · ' + esc(c.anio) : ''}${c.estado === 'Cerrada' ? ' · <em>Cerrada</em>' : ''}</div>
@@ -927,7 +927,7 @@ document.getElementById('main').addEventListener('click', e => {
     c.eliminada = true;
     guardarCot(c);
     state.cotizaciones = state.cotizaciones.filter(x => x.id !== c.id);
-    state.sel = state.cotizaciones.length ? state.cotizaciones[0].id : null;
+    state.sel = state.cotizaciones.length ? state.cotizaciones[state.cotizaciones.length - 1].id : null;
     render(); return;
   }
   if (act === 'cerrar') {
