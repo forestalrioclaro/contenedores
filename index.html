@@ -287,7 +287,7 @@ function rondasIniciales() {
 function bancosDe(r, p) {
   return (r.rumas && r.rumas[p.id] !== undefined) ? r.rumas[p.id] : p.rumasDef;
 }
-// UDS PROGRAMADO = BANCOS X CTN × UDS BANCO × CTNRS
+// UDS PROGRAMADO = BANCOS X CTN × UDS BANCO × CTN
 // Rondas históricas importadas traen r.prog (programado = despachado); se quita si se edita la programación
 function progRonda(r, p) {
   if (r.prog && r.prog[p.id] !== undefined) return r.prog[p.id];
@@ -324,12 +324,11 @@ function render() {
 
   const P = c.productos, n = P.length, T = totales(c);
   const ctnTot = c.rondas.reduce((s, r) => s + (r.ctn || 0), 0);
-  const realTot = c.rondas.reduce((s, r) => s + (r.ctnReal || 0), 0);
   const cg = Math.max(n, 1); // columnas por grupo (mínimo 1 para el encabezado)
 
   // Encabezado de grupos, como en la hoja: DESPACHADO | BANCOS X CTN | UDS PROGRAMADO | UDS DESPACHADAS
   const enc1 = `
-    <th colspan="2">DESPACHADO</th><th rowspan="2">CTNRS</th><th rowspan="2">CTN REAL</th>
+    <th colspan="2">DESPACHADO</th><th rowspan="2">CTN</th>
     <th colspan="${cg}">BANCOS X CTN</th>
     <th colspan="${cg}">UDS PROGRAMADO</th>
     <th colspan="${cg}">UDS DESPACHADAS</th><th rowspan="2"></th>`;
@@ -345,7 +344,6 @@ function render() {
       <td class="l"><input class="dt" data-act="fecha" data-r="${r.id}" type="date" value="${r.fecha}"></td>
       <td class="c">${semanaISO(r.fecha)}</td>
       <td><input class="num" data-act="ctn" data-r="${r.id}" type="text" inputmode="numeric" value="${nIn(r.ctn)}"></td>
-      <td><input class="num" data-act="ctnReal" data-r="${r.id}" type="text" inputmode="numeric" value="${nIn(r.ctnReal, 0)}"></td>
       ${P.map(p => {
         const sobre = r.rumas && r.rumas[p.id] !== undefined;
         return `<td><input class="num ${sobre ? '' : 'def'}" data-act="rumas" data-r="${r.id}" data-p="${p.id}" type="text" inputmode="numeric" value="${nIn(bancosDe(r, p))}"></td>`;
@@ -353,14 +351,13 @@ function render() {
       ${P.map(p => `<td>${fmt(progRonda(r, p))}</td>`).join('')}
       ${P.map(p => `<td><input class="num" data-act="desp" data-r="${r.id}" data-p="${p.id}" type="text" inputmode="numeric" value="${nIn(r.desp && r.desp[p.id], 0)}"></td>`).join('')}
       <td><button class="btn btn-outline-danger btn-sm py-0" data-act="delRonda" data-r="${r.id}" title="Quitar ronda">×</button></td>
-    </tr>`).join('') || `<tr><td colspan="${4 + 3 * cg + 1}" class="l hint">Sin rondas. Agrega una con «+ Ronda».</td></tr>`;
+    </tr>`).join('') || `<tr><td colspan="${3 + 3 * cg + 1}" class="l hint">Sin rondas. Agrega una con «+ Ronda».</td></tr>`;
 
-  // Totales de la hoja: CTNRS, UDS PROGRAMADO y UDS DESPACHADAS
+  // Totales de la hoja: CTN, UDS PROGRAMADO y UDS DESPACHADAS
   const totalFila = `
     <tr class="tot">
       <td class="l" colspan="2">TOTAL</td>
       <td>${fmt(ctnTot)}</td>
-      <td>${fmt(realTot)}</td>
       ${P.map(() => '<td></td>').join('')}
       ${T.map(t => `<td class="${t.prog > t.p.pedido ? 'warn' : ''}">${fmt(t.prog)}</td>`).join('')}
       ${T.map(t => `<td>${fmt(t.desp)}</td>`).join('')}
@@ -472,7 +469,7 @@ function resumenMeses(modo) {
   const cots = state.cotizaciones;
   const meses = [...new Set(cots.flatMap(c => c.rondas.map(r => r.fecha.slice(0, 7))))].sort();
   const val = (c, k) => c.rondas.filter(r => r.fecha.slice(0, 7) === k)
-    .reduce((s, r) => s + (modo === 'prog' ? (r.ctn || 0) : (r.ctnReal || 0)), 0);
+    .reduce((s, r) => s + (r.ctn || 0), 0);
   const titulo = modo === 'prog' ? 'Contenedores programados' : 'Contenedores enviados';
   const cel = v => v ? fmt(v) : '–';
   const totCot = cots.map(c => meses.reduce((s, k) => s + val(c, k), 0));
@@ -640,7 +637,6 @@ document.getElementById('main').addEventListener('change', e => {
     p[f] = (f === 'nombre') ? t.value : (isNaN(v) ? 0 : v);
   }
   if (act === 'ctn') { const v = pIn(t.value); delete ronda().prog; ronda().ctn = isNaN(v) ? 0 : v; }
-  if (act === 'ctnReal') { const r = ronda(), v = pIn(t.value); if (isNaN(v)) delete r.ctnReal; else r.ctnReal = v; }
   if (act === 'fecha') ronda().fecha = t.value;
   if (act === 'rumas') {
     const r = ronda(), p = t.dataset.p, v = pIn(t.value);
