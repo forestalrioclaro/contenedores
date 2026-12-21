@@ -561,15 +561,15 @@ function mantTabla() {
   const q = state.mantQ.trim().toLowerCase();
   const filas = state.maestro.map((r, i) => i).filter(i => {
     const r = state.maestro[i];
-    return !q || [r.PRODUCTO, r.ARTICULO, r.DIAMETRO, r['FAMILIA PRODUCTO']].join(' ').toLowerCase().includes(q);
+    return !q || [r.PRODUCTO, r.ARTICULO, r.DIAMETRO, r['FAMILIA PRODUCTO'], r['CODIGO SKU']].join(' ').toLowerCase().includes(q);
   });
   const campo = (i, f) => `<input class="form-control form-control-sm text-end" inputmode="decimal" data-act="mantCampo" data-i="${i}" data-f="${f}" value="${esc(mantValor(i, f))}">`;
   document.getElementById('mantTabla').innerHTML = `
-    <thead><tr><th>PRODUCTO</th><th>ARTÍCULO</th><th class="text-end">LARGO</th><th>FAMILIA</th><th class="text-end">CANTIDAD POR BANCO</th><th class="text-end">BANCOS POR CONTENEDOR</th></tr></thead>
+    <thead><tr><th>PRODUCTO</th><th>ARTÍCULO</th><th>SKU</th><th class="text-end">LARGO</th><th>FAMILIA</th><th class="text-end">CANTIDAD POR BANCO</th><th class="text-end">BANCOS POR CONTENEDOR</th></tr></thead>
     <tbody>${filas.map(i => {
       const r = state.maestro[i];
-      return `<tr><td>${esc(r.PRODUCTO)}</td><td>${esc(r.ARTICULO)}</td><td class="text-end">${esc(coma(aNumero(r.LARGO)))}</td><td>${esc(r['FAMILIA PRODUCTO'])}</td><td>${campo(i, 'palos')}</td><td>${campo(i, 'bancos')}</td></tr>`;
-    }).join('') || '<tr><td colspan="6" class="hint">Sin productos</td></tr>'}</tbody>`;
+      return `<tr><td>${esc(r.PRODUCTO)}</td><td>${esc(r.ARTICULO)}</td><td>${esc(r['CODIGO SKU'])}</td><td class="text-end">${esc(coma(aNumero(r.LARGO)))}</td><td>${esc(r['FAMILIA PRODUCTO'])}</td><td>${campo(i, 'palos')}</td><td>${campo(i, 'bancos')}</td></tr>`;
+    }).join('') || '<tr><td colspan="7" class="hint">Sin productos</td></tr>'}</tbody>`;
 }
 // Guarda lo escrito en el campo (sin volver a dibujar la tabla, para no perder el foco)
 function mantCambiar(t) {
