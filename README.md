@@ -16,13 +16,19 @@ Herramienta para planificar los despachos de contenedores de exportación de For
 
 ## Estado
 
-Prototipo con datos de ejemplo (LOS OLIVOS). Los cambios se guardan solo mientras la página está abierta.
+La página lee y guarda en Google (hojas de cálculo + Apps Script). Pide una clave la primera vez y la guarda en el navegador. Sin la clave no se leen ni se guardan datos.
 
-## Próximos pasos
+Las hojas son:
 
-- Conectar con Google Sheets mediante Apps Script, como en `registro-maquinas`.
-- Cargar las cotizaciones reales.
+- Productos: maestra de productos activos, con las columnas CANTIDAD POR BANCO y BANCOS POR CONTENEDOR (pendientes de llenar).
+- Cotizaciones 2026: líneas de pedido desde el listado de exportación.
+- Planificación: estado de cada cotización (rondas, cierre), guardado por la página.
+
+## Pendiente
+
+- Llenar cantidad por banco y bancos por contenedor de cada producto.
+- Cargar las rondas de despacho de cada cotización desde la planilla de Héctor.
 
 ## Uso
 
-Abrir `index.html` en el navegador. Usa Bootstrap desde su CDN, así que necesita conexión a internet.
+Abrir la página en el navegador e ingresar la clave. Usa Bootstrap desde su CDN, así que necesita conexión a internet.
