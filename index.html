@@ -75,6 +75,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .table input{font:inherit;border:1px solid #CFEBDB;background:#EAF8F0;padding:2px 4px;width:78px;text-align:right;border-radius:4px}
 .table input:hover,.table input:focus{border-color:#00B255;background:#fff;outline:none}
 .table input.def{color:#898A8D}
+.table select.tipo-sel{font:inherit;font-size:13px;border:1px solid #CFEBDB;background-color:#EAF8F0;padding:2px 4px;border-radius:4px;min-width:90px}
+.table select.tipo-sel:hover,.table select.tipo-sel:focus{border-color:#00B255;background-color:#fff;outline:none}
 .table tr.ronda-fila > td{background:#E6F5FB}
 .table tr.acum > td{background:#EAF8F0}
 .table tr.falta > td{background:#FFF6D6}
@@ -426,7 +428,7 @@ function render() {
   const tipos = tiposProducto();
   const bloqueProd = P.map(p => {
     const lista = p.familia && !tipos.includes(p.familia) ? [...tipos, p.familia].sort() : tipos;
-    const tipoSel = `<select class="form-select form-select-sm" data-act="pfamilia" data-p="${p.id}" style="min-width:90px"><option value="">–</option>${lista.map(x => `<option value="${esc(x)}" ${x === p.familia ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+    const tipoSel = `<select data-act="pfamilia" data-p="${p.id}" class="tipo-sel"><option value="">–</option>${lista.map(x => `<option value="${esc(x)}" ${x === p.familia ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
     return `
     <tr>
       <td class="l">${tipoSel}</td>
