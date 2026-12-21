@@ -202,6 +202,7 @@ async function cargarTodo() {
       c.estado = s.estado || c.estado;
       if (s.cierre) c.cierre = s.cierre;
       if (s.cliente !== undefined) c.cliente = s.cliente;
+      if (s.pais !== undefined) c.pais = s.pais;
       if (s.numero !== undefined) c.numero = s.numero;
       if (s.anio !== undefined) c.anio = s.anio;
       c.rondas = s.rondas || [];
@@ -254,7 +255,7 @@ window.addEventListener('beforeunload', e => { if (pendientes > 0) { e.preventDe
 function guardarCot(c, intento = 0) {
   if (!c || !clave) return;
   const estado = JSON.stringify({
-    nueva: !!c.nueva, eliminada: !!c.eliminada, numero: c.numero, anio: c.anio, cliente: c.cliente,
+    nueva: !!c.nueva, eliminada: !!c.eliminada, numero: c.numero, anio: c.anio, cliente: c.cliente, pais: c.pais || '',
     estado: c.estado, cierre: c.cierre || null, rondas: c.rondas, productos: c.productos
   });
   pendientes++;
@@ -438,6 +439,7 @@ function render() {
       <label>Año<input style="width:80px" data-act="cotCampo" data-f="anio" value="${esc(c.anio)}"></label>
       <label>N° cotización<input style="min-width:140px" data-act="cotCampo" data-f="numero" value="${esc(c.numero)}" placeholder="ej. 20998"></label>
       <label>Cliente<input style="min-width:320px" data-act="cotCampo" data-f="cliente" value="${esc(c.cliente)}"></label>
+      <label>País de destino<input style="min-width:200px" data-act="cotCampo" data-f="pais" value="${esc(c.pais || '')}"></label>
     </div>
 
     <div class="card card-body border-0 shadow-sm mb-3">
