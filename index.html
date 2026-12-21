@@ -150,6 +150,8 @@ function llamar(accion) {
   });
 }
 
+// País de destino importado del listado de exportación (solo para cotizaciones sin país guardado)
+const PAIS_IMPORTADO = {"20990":"Peru","21017":"Honduras","21015":"Guatemala","21110-3":"Guatemala","21064":"Mauritius","21026":"Guatemala","21111-2":"Peru","21106-3":"Peru","21142-1":"Guatemala","20938":"Mexico","21016":"Guatemala","20959-1":"Guatemala","20965-6":"Peru","20957-1":"Guatemala","21194":"Peru","21059-2":"Peru","21089":"Costa Rica","21096":"Peru","20999":"United States","21068-1":"Peru","21145":"Italy","20968-1":"United States","20993-4":"Peru","20988":"Peru","21041":"Italy","20942-1":"Peru","20978":"United States","20984":"Italy","21100":"Peru","21022":"Italy","21057":"Guatemala","20951-1":"Guatemala","21086":"Italy","21039":"Guatemala","21011-1":"Guatemala","21065":"Mexico","20956-2":"Peru","21044-1":"Guatemala","20950-6":"Peru","21006-2":"Peru","21040-1":"Guatemala","21088":"Italy","21053-1":"Italy","21159":"Italy","21191":"Mexico","21000-1":"Guatemala","21112":"Mexico","21136":"Italy","21042":"Peru","21189-1":"Costa Rica","21081-3":"Costa Rica","21166-3":"Peru","20946-1":"Peru","20998":"Ghana","21069-1":"Costa Rica","21074-1":"Italy","21078-2":"Mexico","21141-2":"Guatemala","20986-2":"Peru","20983":"Guatemala","21047-2":"Guatemala","21131-2":"Guatemala","21061-2":"Ghana","21113":"Guatemala","21087":"Mexico","21178-2":"Peru","20996-3":"Peru","21035-1":"Peru","21158":"Italy","21109-6":"Mauritius","20935":"Mexico"};
 // Mensaje de carga en el centro de la pantalla mientras se leen datos desde Google
 function cargandoVisible(v) { const el = document.getElementById('cargandoOverlay'); if (el) el.classList.toggle('show', v); }
 async function cargarTodo() {
@@ -223,6 +225,9 @@ async function cargarTodo() {
       if (s.nueva && !s.eliminada) porCot[id] = Object.assign({ id, origen: null }, s);
     });
     // Cotizaciones sin programación guardada: se crean sus 3 rondas y se guardan en la hoja
+    // País de destino: se completa una vez desde el listado de exportación y queda guardado en la hoja
+    const importarPais = [];
+    Object.values(porCot).forEach(c => { if (!c.pais && PAIS_IMPORTADO[c.id]) { c.pais = PAIS_IMPORTADO[c.id]; importarPais.push(c); } });
     const sinProgramar = Object.values(porCot).filter(c => !guardado[c.id]);
     sinProgramar.forEach(c => { c.rondas = rondasIniciales(); });
     state.cotizaciones = Object.values(porCot);
@@ -231,6 +236,7 @@ async function cargarTodo() {
     setGuardado('Conectado');
     render();
     sinProgramar.forEach(c => guardarCot(c));
+    importarPais.forEach(c => guardarCot(c));
   } catch (err) {
     state.cargando = false; cargandoVisible(false);
     pantallaConexion('Error al leer los datos: ' + err.message);
