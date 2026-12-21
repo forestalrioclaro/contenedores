@@ -88,6 +88,24 @@ button:disabled{opacity:.4;cursor:not-allowed}
 #cargandoOverlay.show{display:flex}
 .cargando-caja{display:inline-flex;align-items:center;gap:12px;background:#fff;border:2px solid #00B255;border-radius:12px;padding:14px 26px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-family:Lato,sans-serif;font-weight:700;color:#333;font-size:1rem}
 .cargando-caja .spinner-border{color:#00B255}
+.anillo-box{display:flex;align-items:center;gap:10px}
+.anillo{position:relative;width:92px;height:92px;flex:0 0 auto}
+.anillo svg{width:100%;height:100%}
+.anillo .pista{fill:none;stroke:#E3E3E3;stroke-width:9}
+.anillo .arco{fill:none;stroke-width:9}
+.anillo .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:Raleway,sans-serif;font-weight:800;font-size:22px;color:#333}
+.anillo-txt{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--ink2)}
+.gantt-proy{margin-bottom:10px}
+.gantt-proy summary{cursor:pointer;font-weight:700;font-size:14px}
+.gantt-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:4px 12px;max-height:220px;overflow:auto;padding:8px 2px}
+.gantt-lista label{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gantt-leyenda{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin-bottom:10px}
+.gantt-leyenda i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+.gantt{font-size:12px;border-collapse:separate;border-spacing:2px}
+.gantt th.w{font-size:11px;font-weight:700;padding:4px 2px;background:#EAF8F0;white-space:nowrap;text-align:center}
+.gantt td.nom{position:sticky;left:0;background:#fff;min-width:250px;padding:6px 8px;z-index:1;font-size:13px;text-align:left}
+.gantt td.c{width:74px;height:34px;text-align:center;color:#fff;font-weight:700;font-size:11px;border-radius:4px}
+.gantt td.vacia{background:#F4F4F4}
 .dialogo-fondo{position:fixed;inset:0;background:rgba(40,40,40,.25);display:flex;align-items:center;justify-content:center;z-index:3000}
 .dialogo-caja{background:#fff;border:2px solid #00B255;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:20px 24px;max-width:460px;width:90%;font-family:Lato,sans-serif;color:#333}
 .dialogo-caja h3{font-family:Raleway,sans-serif;font-size:18px;font-weight:700;margin:0 0 10px}
@@ -117,7 +135,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script>
 /* ---------- Conexión con Google (Apps Script + hojas de Google) ---------- */
 const API = 'https://script.google.com/macros/s/AKfycbw6r0zxG_1CQaxps5fUYpXgAN6GupEvVA4Rj73DVtretPlXS6STjsMK6MkcCDWrEDem/exec';
-const state = { sel: null, vista: 'cot', cotizaciones: [], cargando: false, error: '', maestro: [], mantCambios: {}, mantQ: '', mesSel: null, famFiltro: '', eliminadas: new Set() };
+const state = { sel: null, vista: 'cot', cotizaciones: [], cargando: false, error: '', maestro: [], mantCambios: {}, mantQ: '', mesSel: null, famFiltro: '', eliminadas: new Set(), ganttSel: null, ganttAbierto: false };
 let clave = localStorage.getItem('programacion_clave') || '';
 
 /* ---------- Utilidades ---------- */
@@ -459,6 +477,9 @@ function bancosDe(r, p) {
 }
 // UDS PROGRAMADO = BANCOS X CTN × UDS BANCO × CTN
 // Rondas históricas importadas traen r.prog (programado = despachado); se quita si se edita la programación
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// Lunes de la semana a la que pertenece una fecha 'YYYY-MM-DD'
+function semanaDe(f) { const d = new Date(f + 'T00:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d); }
 function progRonda(r, p) {
   if (r.prog && r.prog[p.id] !== undefined) return r.prog[p.id];
   return bancosDe(r, p) * p.palosRuma * (r.ctn || 0);
@@ -588,6 +609,16 @@ function render() {
            ? `<span class="chip cerr">Cerrada</span><span>Cerrada el ${c.cierre ? c.cierre.fecha : ''} · saldo al cierre: <b>${fmt(c.cierre ? c.cierre.saldo : 0)}</b> uds</span>`
            : `<span class="chip">Abierta</span><span>Saldo por despachar: <b>${fmt(saldoTot)}</b> uds</span>`}
        </div>`;
+  const tots = totales(c);
+  const pedTot = tots.reduce((a, x) => a + x.p.pedido, 0);
+  const despTot = tots.reduce((a, x) => a + x.desp, 0);
+  const pctD = pedTot ? Math.round(despTot / pedTot * 100) : 0;
+  const CIRC = 2 * Math.PI * 42;
+  const colAnillo = pctD >= 100 ? '#00B255' : pctD >= 50 ? '#24B1E7' : '#BD2C2C';
+  const anillo = `<div class="anillo-box"><div class="anillo" title="Despachado ${fmt(despTot)} de ${fmt(pedTot)} uds">
+      <svg viewBox="0 0 100 100"><circle class="pista" cx="50" cy="50" r="42"/>
+      <circle class="arco" cx="50" cy="50" r="42" stroke="${colAnillo}" stroke-dasharray="${Math.min(pctD, 100) / 100 * CIRC} ${CIRC}" transform="rotate(-90 50 50)"/></svg>
+      <div class="num">${pctD}%</div></div><div class="anillo-txt">despachado</div></div>`;
   m.innerHTML = `${navHTML(accion + trash)}${barraEstado}
     <fieldset ${cer ? 'disabled' : ''} class="fs">
     <div class="titulo">
@@ -595,6 +626,7 @@ function render() {
       <label>N° cotización<input style="min-width:140px" data-act="cotCampo" data-f="numero" value="${esc(c.numero)}" placeholder="ej. 20998"></label>
       <label>Cliente<input style="min-width:320px" data-act="cotCampo" data-f="cliente" value="${esc(c.cliente)}"></label>
       <label>País de destino<input style="min-width:200px" data-act="cotCampo" data-f="pais" value="${esc(c.pais || '')}"></label>
+      ${anillo}
     </div>
 
     <div class="card card-body border-0 shadow-sm mb-3">
@@ -639,7 +671,7 @@ const mesTxt = k => { const [y, m] = k.split('-'); return MESES[+m - 1] + ' ' + 
 const etiqCot = c => (c.numero ? 'N° ' + esc(c.numero) : '(sin N°)');
 
 function navHTML(acciones = '') {
-  const ops = [['cot','Cotizaciones'], ['prog','Contenedores programados'], ['real','Contenedores enviados'], ['uds','Unidades por producto'], ['mant','Mantenedor de productos']];
+  const ops = [['cot','Cotizaciones'], ['prog','Contenedores programados'], ['real','Contenedores enviados'], ['uds','Unidades por producto'], ['gantt','Gantt por proyecto'], ['mant','Mantenedor de productos']];
   return `<div class="vistas">${ops.map(([v, t]) =>
     `<button class="btn btn-sm ${state.vista === v ? 'btn-primary' : 'btn-outline-dark'}" data-act="vista" data-v="${v}">${t}</button>`).join('')}${acciones ? `<div class="ms-auto d-flex gap-2 align-items-center">${acciones}</div>` : ''}</div>`;
 }
@@ -659,8 +691,69 @@ function cargaHTML() {
     </div></div>
     <button class="btn btn-primary btn-sm" data-act="cerrarCarga">Volver a cotizaciones</button>`;
 }
+// Gantt: por semana y proyecto. Verde = despachado; celeste = planificado sin despachar; gris = proyecto cerrado
+function ganttHTML() {
+  const sel = state.ganttSel;
+  const visibles = state.cotizaciones.filter(c => !sel || sel.has(c.id));
+  const filas = [];
+  visibles.forEach(c => {
+    const celdas = {};
+    let totP = 0, totD = 0;
+    c.rondas.forEach(r => {
+      const P = c.productos.reduce((a, p) => a + progRonda(r, p), 0);
+      const D = c.productos.reduce((a, p) => a + ((r.desp && r.desp[p.id]) || 0), 0);
+      if (!P && !D) return;
+      const k = semanaDe(r.fecha);
+      celdas[k] = celdas[k] || { P: 0, D: 0 };
+      celdas[k].P += P; celdas[k].D += D; totP += P; totD += D;
+    });
+    if (totP || totD) filas.push({ c, celdas, totP, totD });
+  });
+  const claves = filas.flatMap(f => Object.keys(f.celdas)).sort();
+  const semanas = [];
+  if (claves.length) {
+    const d = new Date(claves[0] + 'T00:00:00'), fin = new Date(claves[claves.length - 1] + 'T00:00:00');
+    while (d <= fin) { semanas.push(ymd(d)); d.setDate(d.getDate() + 7); }
+  }
+  const VERDE = '#00B255', CELESTE = '#24B1E7', GRIS = '#898A8D';
+  const nSel = sel ? sel.size : state.cotizaciones.length;
+  const lista = state.cotizaciones.map(c => `<label><input type="checkbox" data-act="ganttFiltro" data-id="${esc(c.id)}" ${!sel || sel.has(c.id) ? 'checked' : ''}> N° ${esc(c.numero)} · ${esc(c.cliente) || '(sin cliente)'}${c.estado === 'Cerrada' ? ' (cerrada)' : ''}</label>`).join('');
+  const filtro = `<div class="card card-body border-0 shadow-sm mb-3">
+      <details class="gantt-proy" ${state.ganttAbierto ? 'open' : ''}>
+        <summary>Proyectos: ${!sel ? 'todos' : nSel + ' de ' + state.cotizaciones.length}</summary>
+        <label class="d-block mt-2 mb-1"><input type="checkbox" data-act="ganttTodos" ${!sel ? 'checked' : ''}> <b>Seleccionar todos</b></label>
+        <div class="gantt-lista">${lista}</div>
+      </details>
+      <div class="gantt-leyenda">
+        <span><i style="background:${VERDE}"></i>Planificado y despachado</span>
+        <span><i style="background:${CELESTE}"></i>Planificado, sin despachar</span>
+        <span><i style="background:${GRIS}"></i>Proyecto cerrado</span>
+      </div>
+    </div>`;
+  const cab = semanas.length ? `<thead><tr><th class="nom" style="text-align:left">Proyecto</th>${semanas.map(s => `<th class="w">${s.slice(8)}/${s.slice(5, 7)}</th>`).join('')}</tr></thead>` : '';
+  const cuerpo = filas.map(f => {
+    const cerrada = f.c.estado === 'Cerrada';
+    const celdas = semanas.map(s => {
+      const v = f.celdas[s];
+      if (!v) return '<td class="c vacia"></td>';
+      const total = Math.max(v.P, v.D), pend = Math.max(v.P - v.D, 0);
+      const tit = `Semana del ${s.slice(8)}/${s.slice(5, 7)} · Planificado ${fmt(v.P)} · Despachado ${fmt(v.D)} · Pendiente ${fmt(pend)} uds`;
+      if (cerrada) return `<td class="c" style="background:${GRIS}" title="${tit}">${fmt(v.P)}</td>`;
+      const pct = total ? v.D / total * 100 : 0;
+      const fondo = pct >= 100 ? VERDE : `linear-gradient(90deg, ${VERDE} 0 ${pct}%, ${CELESTE} ${pct}% 100%)`;
+      return `<td class="c" style="background:${fondo}" title="${tit}">${fmt(v.P)}</td>`;
+    }).join('');
+    return `<tr><td class="nom">N° ${esc(f.c.numero)} · ${esc(f.c.cliente) || '(sin cliente)'}${cerrada ? ' <em>(cerrada)</em>' : ''}
+      <div class="hint">Planificado ${fmt(f.totP)} · Despachado ${fmt(f.totD)} · Saldo ${fmt(Math.max(f.totP - f.totD, 0))} uds</div></td>${celdas}</tr>`;
+  }).join('');
+  const tabla = filas.length
+    ? `<div class="card card-body border-0 shadow-sm mb-3"><div class="wrap"><table class="gantt">${cab}<tbody>${cuerpo}</tbody></table></div></div>`
+    : `<div class="card card-body border-0 shadow-sm mb-3 hint">Sin planificación para los proyectos seleccionados.</div>`;
+  return `<h2 class="rt">Gantt por proyecto</h2>${filtro}${tabla}`;
+}
 function resumenHTML() {
   if (state.vista === 'carga') return cargaHTML();
+  if (state.vista === 'gantt') return ganttHTML();
   return state.vista === 'uds' ? resumenUds() : resumenMeses(state.vista);
 }
 // Vistas 1 y 2: meses (filas) × proyectos (columnas)
@@ -868,6 +961,9 @@ function mantGuardar(intento = 0) {
 /* ---------- Eventos ---------- */
 document.getElementById('search').addEventListener('input', renderLista);
 document.getElementById('soloSaldo').addEventListener('change', renderLista);
+document.getElementById('main').addEventListener('toggle', e => {
+  if (e.target.classList && e.target.classList.contains('gantt-proy')) state.ganttAbierto = e.target.open;
+}, true);
 
 document.getElementById('main').addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'clave') document.querySelector('[data-act="entrar"]').click();
@@ -887,6 +983,16 @@ document.getElementById('main').addEventListener('change', e => {
   if (t.dataset.act === 'mantCampo') { mantCambiar(t); return; }
   if (t.dataset.act === 'mesSel') { state.mesSel = t.value || null; render(); return; }
   if (t.dataset.act === 'famFiltro') { state.famFiltro = t.value; render(); return; }
+  if (t.dataset.act === 'ganttTodos') { state.ganttSel = t.checked ? null : new Set(); render(); return; }
+  if (t.dataset.act === 'ganttFiltro') {
+    const cot0 = state.cotizaciones.find(c => String(c.id) === t.dataset.id);
+    if (!cot0) return;
+    const todos = state.cotizaciones.map(c => c.id);
+    const sel = new Set(state.ganttSel || todos);
+    if (t.checked) sel.add(cot0.id); else sel.delete(cot0.id);
+    state.ganttSel = sel.size === todos.length ? null : sel;
+    render(); return;
+  }
   const c = cot();
   if (!c || !t.dataset.act) return;
   const act = t.dataset.act;
