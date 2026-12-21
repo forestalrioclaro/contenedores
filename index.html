@@ -459,7 +459,8 @@ function totales(c) {
 function renderLista() {
   const q = document.getElementById('search').value.trim().toLowerCase();
   const soloSaldo = document.getElementById('soloSaldo').checked;
-  const items = [...state.cotizaciones].reverse().filter(c => (!soloSaldo || c.estado !== 'Cerrada') && (String(c.numero || '') + ' ' + (c.anio || '') + ' ' + c.cliente).toLowerCase().includes(q));
+  const conSaldo = c => c.estado !== 'Cerrada' && !(c.productos.length && saldoTotal(c) === 0);
+  const items = [...state.cotizaciones].reverse().filter(c => (!soloSaldo || conSaldo(c)) && (String(c.numero || '') + ' ' + (c.anio || '') + ' ' + c.cliente).toLowerCase().includes(q));
   document.getElementById('lista').innerHTML = items.map(c => `
     <div class="list-group-item list-group-item-action cot ${c.id === state.sel ? 'sel' : ''}" data-act="selCot" data-id="${c.id}">
       <div class="cod">${c.numero ? 'N° ' + esc(c.numero) : '(sin N°)'}${c.anio ? ' · ' + esc(c.anio) : ''}${c.estado === 'Cerrada' ? ' · <em>Cerrada</em>' : ''}</div>
