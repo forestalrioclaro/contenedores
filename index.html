@@ -718,6 +718,11 @@ function ganttHTML() {
     while (d <= fin) { semanas.push(ymd(d)); d.setDate(d.getDate() + 7); }
   }
   const VERDE = '#00B255', CELESTE = '#24B1E7', GRIS = '#898A8D';
+  // Filtro por color: 'todos', 'verde', 'celeste' o 'gris'. Una celda mixta cuenta para los dos colores que tenga
+  const modo = state.ganttColor || 'todos';
+  const tieneColor = (cerrada, v) => ({ verde: !cerrada && v.D > 0, celeste: !cerrada && v.P - v.D > 0, gris: cerrada && (v.P + v.D) > 0 });
+  const celdaVisible = (cerrada, v) => modo === 'todos' || tieneColor(cerrada, v)[modo];
+  const filasMostrar = filas.filter(f => modo === 'todos' || Object.values(f.celdas).some(v => celdaVisible(f.c.estado === 'Cerrada', v)));
   const nSel = sel ? sel.size : state.cotizaciones.length;
   const lista = state.cotizaciones.map(c => `<label><input type="checkbox" data-act="ganttFiltro" data-id="${esc(c.id)}" ${!sel || sel.has(c.id) ? 'checked' : ''}> N° ${esc(c.numero)} · ${esc(c.cliente) || '(sin cliente)'}${c.estado === 'Cerrada' ? ' (cerrada)' : ''}</label>`).join('');
   const filtro = `<div class="card card-body border-0 shadow-sm mb-3">
@@ -726,6 +731,9 @@ function ganttHTML() {
         <label class="d-block mt-2 mb-1"><input type="checkbox" data-act="ganttTodos" ${!sel ? 'checked' : ''}> <b>Seleccionar todos</b></label>
         <div class="gantt-lista">${lista}</div>
       </details>
+      <div class="mb-2"><label class="small">Mostrar: <select class="form-select form-select-sm d-inline-block" data-act="ganttColor" style="width:auto">
+        ${[['todos', 'Todos los colores'], ['verde', 'Solo despachado (verde)'], ['celeste', 'Solo pendiente (celeste)'], ['gris', 'Solo cerrados (gris)']].map(([v, t]) => `<option value="${v}" ${modo === v ? 'selected' : ''}>${t}</option>`).join('')}
+      </select></label></div>
       <div class="gantt-leyenda">
         <span><i style="background:${VERDE}"></i>Planificado y despachado</span>
         <span><i style="background:${CELESTE}"></i>Planificado, sin despachar</span>
@@ -733,11 +741,11 @@ function ganttHTML() {
       </div>
     </div>`;
   const cab = semanas.length ? `<thead><tr><th class="nom" style="text-align:left">Proyecto</th>${semanas.map(s => `<th class="w">${s.slice(8)}/${s.slice(5, 7)}</th>`).join('')}</tr></thead>` : '';
-  const cuerpo = filas.map(f => {
+  const cuerpo = filasMostrar.map(f => {
     const cerrada = f.c.estado === 'Cerrada';
     const celdas = semanas.map(s => {
       const v = f.celdas[s];
-      if (!v) return '<td class="c vacia"></td>';
+      if (!v || !celdaVisible(cerrada, v)) return '<td class="c vacia"></td>';
       const total = Math.max(v.P, v.D), pend = Math.max(v.P - v.D, 0);
       const tit = `Semana del ${s.slice(8)}/${s.slice(5, 7)} · Planificado ${fmt(v.P)} · Despachado ${fmt(v.D)} · Pendiente ${fmt(pend)} uds`;
       if (cerrada) return `<td class="c" style="background:${GRIS}" title="${tit}">${fmt(v.P)}</td>`;
@@ -748,7 +756,7 @@ function ganttHTML() {
     return `<tr><td class="nom">N° ${esc(f.c.numero)} · ${esc(f.c.cliente) || '(sin cliente)'}${cerrada ? ' <em>(cerrada)</em>' : ''}
       <div class="hint">Planificado ${fmt(f.totP)} · Despachado ${fmt(f.totD)} · Saldo ${fmt(Math.max(f.totP - f.totD, 0))} uds</div></td>${celdas}</tr>`;
   }).join('');
-  const tabla = filas.length
+  const tabla = filasMostrar.length
     ? `<div class="card card-body border-0 shadow-sm mb-3"><div class="wrap"><table class="gantt">${cab}<tbody>${cuerpo}</tbody></table></div></div>`
     : `<div class="card card-body border-0 shadow-sm mb-3 hint">Sin planificación para los proyectos seleccionados.</div>`;
   return `<h2 class="rt">Gantt por proyecto</h2>${filtro}${tabla}`;
@@ -985,6 +993,7 @@ document.getElementById('main').addEventListener('change', e => {
   if (t.dataset.act === 'mantCampo') { mantCambiar(t); return; }
   if (t.dataset.act === 'mesSel') { state.mesSel = t.value || null; render(); return; }
   if (t.dataset.act === 'famFiltro') { state.famFiltro = t.value; render(); return; }
+  if (t.dataset.act === 'ganttColor') { state.ganttColor = t.value; render(); return; }
   if (t.dataset.act === 'ganttTodos') { state.ganttSel = t.checked ? null : new Set(); render(); return; }
   if (t.dataset.act === 'ganttFiltro') {
     const cot0 = state.cotizaciones.find(c => String(c.id) === t.dataset.id);
