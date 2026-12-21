@@ -541,9 +541,9 @@ function render() {
     <th colspan="${cg}">UDS DESPACHADAS</th><th rowspan="2"></th>`;
   const enc2 = `
     <th class="h2">FECHA</th><th class="h2">N° SEMANA</th>
-    ${P.map(p => `<th class="h2">${esc(p.nombre)} x ${coma(p.largo)}</th>`).join('') || '<th class="h2">—</th>'}
-    ${P.map(p => `<th class="h2">${esc(p.nombre)} x ${coma(p.largo)}</th>`).join('') || '<th class="h2">—</th>'}
-    ${P.map(p => `<th class="h2">${esc(p.nombre)} x ${coma(p.largo)}</th>`).join('') || '<th class="h2">—</th>'}`;
+    ${P.map(p => `<th class="h2">${esc(p.nombre)} x ${coma(p.largo)} mts</th>`).join('') || '<th class="h2">—</th>'}
+    ${P.map(p => `<th class="h2">${esc(p.nombre)} x ${coma(p.largo)} mts</th>`).join('') || '<th class="h2">—</th>'}
+    ${P.map(p => `<th class="h2">${esc(p.nombre)} x ${coma(p.largo)} mts</th>`).join('') || '<th class="h2">—</th>'}`;
 
   // Filas de rondas, en el orden de ingreso (como en la hoja)
   const filas = c.rondas.map(r => `
@@ -692,7 +692,7 @@ function navHTML(acciones = '') {
 // Resumen de lo que agregó la carga masiva
 function cargaHTML() {
   const L = state.resumenCarga || [];
-  const filas = L.map(c => `<tr><td class="l"><b>N° ${esc(c.numero)}</b></td><td class="l">${esc(c.cliente) || '(sin cliente)'}</td><td class="l">${esc(c.pais) || '–'}</td><td>${c.anio}</td><td class="l">${c.productos.map(p => `${esc(p.familia) || '–'} · ${esc(p.nombre)} x ${coma(p.largo)}: ${fmt(p.pedido)} uds`).join('<br>')}</td></tr>`).join('');
+  const filas = L.map(c => `<tr><td class="l"><b>N° ${esc(c.numero)}</b></td><td class="l">${esc(c.cliente) || '(sin cliente)'}</td><td class="l">${esc(c.pais) || '–'}</td><td>${c.anio}</td><td class="l">${c.productos.map(p => `${esc(p.familia) || '–'} · ${esc(p.nombre)} x ${coma(p.largo)} mts: ${fmt(p.pedido)} uds`).join('<br>')}</td></tr>`).join('');
   const total = L.reduce((s, c) => s + c.productos.reduce((a, p) => a + p.pedido, 0), 0);
   return `
     <h2 class="rt">Carga masiva: ${L.length} cotizaciones agregadas</h2>
@@ -873,7 +873,7 @@ function resumenUds() {
     </div>
     <div class="card card-body border-0 shadow-sm mb-3"><div class="wrap wrap-uds">
       <table class="table table-sm table-bordered align-middle mb-0">
-        <thead><tr><th class="l fija1">Proyecto</th><th class="l fija2">Concepto</th>${cols.map((col, i) => `<th class="${i % 2 ? 'alt' : ''}">${esc(col.nombre)} x ${coma(col.largo)}</th>`).join('')}</tr></thead>
+        <thead><tr><th class="l fija1">Proyecto</th><th class="l fija2">Concepto</th>${cols.map((col, i) => `<th class="${i % 2 ? 'alt' : ''}">${esc(col.nombre)} x ${coma(col.largo)} mts</th>`).join('')}</tr></thead>
         <tbody>${cuerpo}</tbody>
         <tfoot>${pie}</tfoot>
       </table>
