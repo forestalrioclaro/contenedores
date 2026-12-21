@@ -205,11 +205,15 @@ async function cargarTodo() {
       const s = JSON.parse(txt);
       if (s.nueva && !s.eliminada) porCot[id] = Object.assign({ id, origen: null }, s);
     });
+    // Cotizaciones sin programación guardada: se crean sus 3 rondas y se guardan en la hoja
+    const sinProgramar = Object.values(porCot).filter(c => !guardado[c.id]);
+    sinProgramar.forEach(c => { c.rondas = rondasIniciales(); });
     state.cotizaciones = Object.values(porCot);
     state.sel = state.cotizaciones.length ? state.cotizaciones[0].id : null;
     state.cargando = false;
     setGuardado('Conectado');
     render();
+    sinProgramar.forEach(guardarCot);
   } catch (err) {
     state.cargando = false;
     pantallaConexion('Error al leer los datos: ' + err.message);
@@ -269,6 +273,10 @@ function sumarDias(iso, n) {
   const d = new Date(iso + 'T00:00:00');
   d.setDate(d.getDate() + n);
   return d.toISOString().slice(0, 10);
+}
+// Cotización sin programación: 3 rondas automáticas, una semana aparte desde hoy
+function rondasIniciales() {
+  return [0, 1, 2].map(i => ({ id: uid(), fecha: sumarDias(hoy(), 7 * i), ctn: 0, rumas: {}, desp: {} }));
 }
 
 /* ---------- Cálculos (misma lógica que la hoja) ---------- */
@@ -577,7 +585,7 @@ document.getElementById('main').addEventListener('click', e => {
   if (act === 'reintentar') { cargarTodo(); return; }
   if (act === 'vista') { state.vista = b.dataset.v; render(); return; }
   if (act === 'newCot') {
-    const nueva = { id: uid(), nueva: true, numero: '', anio: new Date().getFullYear(), estado: 'Abierta', origen: null, cliente: '', productos: [], rondas: [] };
+    const nueva = { id: uid(), nueva: true, numero: '', anio: new Date().getFullYear(), estado: 'Abierta', origen: null, cliente: '', productos: [], rondas: rondasIniciales() };
     state.cotizaciones.push(nueva);
     state.sel = nueva.id;
     state.vista = 'cot';
