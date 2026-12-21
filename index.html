@@ -68,6 +68,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .wrap-uds thead .fija1,.wrap-uds thead .fija2{background:#f2f2f2;z-index:4}
 .wrap-uds .fija1{left:0;min-width:270px;max-width:270px;white-space:normal}
 .wrap-uds .fija2{left:270px;min-width:95px}
+.table td.alt{background:#F4F9F6}
+.table thead th.alt{background:#E6F0EA}
 .table tfoot td{font-weight:700;background:#f2f2f2}
 .table .lab{color:var(--ink2);font-size:12px;text-align:left}
 .table input{font:inherit;border:1px solid #CFEBDB;background:#EAF8F0;padding:2px 4px;width:78px;text-align:right;border-radius:4px}
@@ -560,21 +562,21 @@ function resumenUds() {
   const cuerpo = state.cotizaciones.map(c => LINEAS.map(([lab, key], i) => `<tr>
       ${i === 0 ? `<td class="l fija1" rowspan="3">${etiqCot(c)} · ${esc(c.cliente) || '(sin cliente)'}</td>` : ''}
       <td class="l lab fija2">${lab}</td>
-      ${cols.map(col => {
-        const x = celda(c, col);
-        return x ? `<td class="${clase(key, x[key])}">${fmt(x[key])}</td>` : '<td class="c">–</td>';
+      ${cols.map((col, i) => {
+        const x = celda(c, col), alt = i % 2 ? ' alt' : '';
+        return x ? `<td class="${clase(key, x[key])}${alt}">${fmt(x[key])}</td>` : `<td class="c${alt}">–</td>`;
       }).join('')}
     </tr>`).join('')).join('') || `<tr><td colspan="${2 + cols.length}" class="l hint">Sin cotizaciones</td></tr>`;
   const pie = LINEAS.map(([lab, key], i) => `<tr>
       ${i === 0 ? '<td class="l fija1" rowspan="3">TOTAL</td>' : ''}
       <td class="l lab fija2">${lab}</td>
-      ${sumas.map(s => `<td class="${clase(key, s[key])}">${fmt(s[key])}</td>`).join('')}
+      ${sumas.map((s, i) => `<td class="${clase(key, s[key])}${i % 2 ? ' alt' : ''}">${fmt(s[key])}</td>`).join('')}
     </tr>`).join('');
   return `
     <h2 class="rt">Unidades por producto</h2>
     <div class="card card-body border-0 shadow-sm mb-3"><div class="wrap wrap-uds">
       <table class="table table-sm table-bordered align-middle mb-0">
-        <thead><tr><th class="l fija1">Proyecto</th><th class="l fija2">Concepto</th>${cols.map(col => `<th>${esc(col.nombre)} x ${coma(col.largo)}</th>`).join('')}</tr></thead>
+        <thead><tr><th class="l fija1">Proyecto</th><th class="l fija2">Concepto</th>${cols.map((col, i) => `<th class="${i % 2 ? 'alt' : ''}">${esc(col.nombre)} x ${coma(col.largo)}</th>`).join('')}</tr></thead>
         <tbody>${cuerpo}</tbody>
         <tfoot>${pie}</tfoot>
       </table>
