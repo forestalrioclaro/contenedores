@@ -216,7 +216,7 @@ async function cargarTodo() {
     state.cargando = false;
     setGuardado('Conectado');
     render();
-    sinProgramar.forEach(guardarCot);
+    sinProgramar.forEach(c => guardarCot(c));
   } catch (err) {
     state.cargando = false;
     pantallaConexion('Error al leer los datos: ' + err.message);
@@ -235,20 +235,32 @@ function pantallaConexion(detalle) {
 }
 
 // Guarda la cotización completa en la hoja de planificación
-function guardarCot(c) {
+// Guarda la cotización completa en la hoja de planificación (automático, con reintentos)
+let pendientes = 0;
+window.addEventListener('beforeunload', e => { if (pendientes > 0) { e.preventDefault(); e.returnValue = ''; } });
+function guardarCot(c, intento = 0) {
   if (!c || !clave) return;
   const estado = JSON.stringify({
     nueva: !!c.nueva, eliminada: !!c.eliminada, numero: c.numero, anio: c.anio, cliente: c.cliente,
     estado: c.estado, cierre: c.cierre || null, rondas: c.rondas, productos: c.productos
   });
+  pendientes++;
   setGuardado('Guardando…');
   fetch(API, {
     method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ clave, accion: 'guardar', id: c.id, estado })
   })
     .then(r => r.json())
-    .then(j => setGuardado(j.ok ? 'Guardado' : 'Error al guardar'))
-    .catch(() => setGuardado('Sin conexión'));
+    .then(j => { if (!j.ok) throw new Error('rechazado'); pendientes--; setGuardado('Guardado'); })
+    .catch(() => {
+      pendientes--;
+      if (intento < 3) {
+        setGuardado('Sin conexión, reintentando…');
+        setTimeout(() => guardarCot(c, intento + 1), 3000 * (intento + 1));
+      } else {
+        setGuardado('No se pudo guardar: revisa la conexión y vuelve a cambiar el dato');
+      }
+    });
 }
 
 // Pantalla para ingresar la clave (se guarda en el navegador)
@@ -568,14 +580,21 @@ function mantTabla() {
     }).join('') || '<tr><td colspan="7" class="hint">Sin productos</td></tr>'}</tbody>`;
 }
 // Guarda lo escrito en el campo (sin volver a dibujar la tabla, para no perder el foco)
+// Cambio en el mantenedor: se guarda solo, 1,2 s después de la última tecla
+let mantTimer = null;
 function mantCambiar(t) {
   const i = Number(t.dataset.i), f = t.dataset.f;
   state.mantCambios[i] = Object.assign({}, state.mantCambios[i], { [f]: t.value });
-  mantEstadoTxt('Hay cambios sin guardar');
+  mantEstadoTxt('Cambios pendientes…');
+  clearTimeout(mantTimer);
+  mantTimer = setTimeout(() => mantGuardar(), 1200);
 }
-function mantGuardar() {
-  const idxs = Object.keys(state.mantCambios);
-  if (!idxs.length) { mantEstadoTxt('No hay cambios'); return; }
+// Guarda en la hoja Productos los cambios pendientes del mantenedor
+function mantGuardar(intento = 0) {
+  clearTimeout(mantTimer);
+  const snap = JSON.parse(JSON.stringify(state.mantCambios));
+  const idxs = Object.keys(snap);
+  if (!idxs.length) { mantEstadoTxt(''); return; }
   let malo = false;
   const valor = (cam, f, raw) => {
     if (cam[f] === undefined) return (raw === '' || raw == null) ? null : aNumero(raw);
@@ -585,25 +604,41 @@ function mantGuardar() {
     if (isNaN(v) || v < 0) { malo = true; return null; }
     return v;
   };
-  const cambios = idxs.map(k => {
-    const r = state.maestro[Number(k)], cam = state.mantCambios[k];
-    return { producto: r.PRODUCTO, diametro: r.DIAMETRO, largo: r.LARGO,
-             palos: valor(cam, 'palos', r['CANTIDAD POR BANCO']), bancos: valor(cam, 'bancos', r['BANCOS POR CONTENEDOR']) };
+  const envio = idxs.map(k => {
+    const r = state.maestro[Number(k)], cam = snap[k];
+    return { i: Number(k), cambio: { producto: r.PRODUCTO, diametro: r.DIAMETRO, largo: r.LARGO,
+      palos: valor(cam, 'palos', r['CANTIDAD POR BANCO']), bancos: valor(cam, 'bancos', r['BANCOS POR CONTENEDOR']) } };
   });
   if (malo) { mantEstadoTxt('Revisa los valores: deben ser números'); return; }
+  pendientes++;
   mantEstadoTxt('Guardando…');
   fetch(API, {
     method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ clave, accion: 'guardarProductos', cambios })
+    body: JSON.stringify({ clave, accion: 'guardarProductos', cambios: envio.map(e => e.cambio) })
   })
     .then(r => r.json())
     .then(j => {
       if (!j.ok) throw new Error(j.error || 'error');
-      state.mantCambios = {};
-      mantEstadoTxt('Guardado. Recargando…');
-      cargarTodo();
+      pendientes--;
+      envio.forEach(e => {
+        const r = state.maestro[e.i];
+        r['CANTIDAD POR BANCO'] = e.cambio.palos === null ? '' : e.cambio.palos;
+        r['BANCOS POR CONTENEDOR'] = e.cambio.bancos === null ? '' : e.cambio.bancos;
+        if (JSON.stringify(state.mantCambios[e.i]) === JSON.stringify(snap[e.i])) delete state.mantCambios[e.i];
+      });
+      const quedan = Object.keys(state.mantCambios).length;
+      mantEstadoTxt(quedan ? 'Cambios pendientes…' : 'Guardado');
+      if (quedan) mantTimer = setTimeout(() => mantGuardar(), 1200);
     })
-    .catch(() => mantEstadoTxt('Error al guardar'));
+    .catch(() => {
+      pendientes--;
+      if (intento < 3) {
+        mantEstadoTxt('Sin conexión, reintentando…');
+        setTimeout(() => mantGuardar(intento + 1), 3000 * (intento + 1));
+      } else {
+        mantEstadoTxt('No se pudo guardar: revisa la conexión y vuelve a cambiar el dato');
+      }
+    });
 }
 
 /* ---------- Eventos ---------- */
