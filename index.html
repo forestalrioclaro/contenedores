@@ -69,6 +69,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .table input.dt{width:118px;text-align:left}
 .table input.txt{width:130px;text-align:left}
 .table input.num{width:74px}
+#cargandoOverlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(242,242,242,.75);z-index:2000}
+#cargandoOverlay.show{display:flex}
 </style>
 </head>
 <body>
@@ -139,20 +141,22 @@ function llamar(accion) {
   });
 }
 
+// Mensaje de carga en el centro de la pantalla mientras se leen datos desde Google
+function cargandoVisible(v) { document.getElementById('cargandoOverlay').classList.toggle('show', v); }
 async function cargarTodo() {
-  state.cargando = true; state.error = ''; render();
+  state.cargando = true; state.error = ''; cargandoVisible(true); render();
   let prod, cots, plan;
   try {
     [prod, cots, plan] = await Promise.all([llamar('productos'), llamar('cotizaciones'), llamar('cargar')]);
   } catch (err) {
-    state.cargando = false;
+    state.cargando = false; cargandoVisible(false);
     pantallaConexion(err.message);
     return;
   }
   try {
     if (!cots.ok) {
       clave = ''; localStorage.removeItem('programacion_clave');
-      state.cargando = false; pantallaClave('Clave incorrecta'); return;
+      state.cargando = false; cargandoVisible(false); pantallaClave('Clave incorrecta'); return;
     }
     // Maestra: cantidad por banco y bancos por contenedor (pueden estar vacíos)
     state.maestro = prod.datos || [];
@@ -213,12 +217,12 @@ async function cargarTodo() {
     sinProgramar.forEach(c => { c.rondas = rondasIniciales(); });
     state.cotizaciones = Object.values(porCot);
     state.sel = state.cotizaciones.length ? state.cotizaciones[0].id : null;
-    state.cargando = false;
+    state.cargando = false; cargandoVisible(false);
     setGuardado('Conectado');
     render();
     sinProgramar.forEach(c => guardarCot(c));
   } catch (err) {
-    state.cargando = false;
+    state.cargando = false; cargandoVisible(false);
     pantallaConexion('Error al leer los datos: ' + err.message);
   }
 }
@@ -747,5 +751,9 @@ document.getElementById('main').addEventListener('click', e => {
 
 if (clave) cargarTodo(); else pantallaClave();
 </script>
+<div id="cargandoOverlay"><div class="card card-body border-0 shadow text-center px-5 py-4">
+  <div class="spinner-border text-success mb-2" role="status"></div>
+  <div><b>Cargando datos desde Google…</b></div>
+</div></div>
 </body>
 </html>
