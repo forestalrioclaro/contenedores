@@ -101,8 +101,11 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .gantt-lista label{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gantt-leyenda{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin-bottom:10px}
 .gantt-leyenda i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
-.gantt{font-size:12px;border-collapse:collapse}
-.gantt th,.gantt td{border:1px solid #BFBFBF}
+.gantt-wrap{overflow:auto;max-height:calc(100vh - 230px)}
+.gantt{font-size:12px;border-collapse:separate;border-spacing:0;border-top:1px solid #BFBFBF;border-left:1px solid #BFBFBF}
+.gantt th,.gantt td{border-right:1px solid #BFBFBF;border-bottom:1px solid #BFBFBF}
+.gantt thead th{position:sticky;top:0;z-index:3;background:#EAF8F0}
+.gantt th.nom{position:sticky;left:0;top:0;z-index:4;background:#EAF8F0}
 .gantt th.w{font-size:11px;font-weight:700;padding:4px 2px;background:#EAF8F0;white-space:nowrap;text-align:center}
 .gantt td.nom{position:sticky;left:0;background:#fff;min-width:250px;padding:6px 8px;z-index:1;font-size:13px;text-align:left}
 .gantt th.nom{text-align:left;padding:6px 8px;background:#EAF8F0;position:sticky;left:0;z-index:2}
@@ -757,7 +760,7 @@ function ganttHTML() {
       <div class="hint">Planificado ${fmt(f.totP)} · Despachado ${fmt(f.totD)} · Saldo ${fmt(Math.max(f.totP - f.totD, 0))} uds</div></td>${celdas}</tr>`;
   }).join('');
   const tabla = filasMostrar.length
-    ? `<div class="card card-body border-0 shadow-sm mb-3"><div class="wrap"><table class="gantt">${cab}<tbody>${cuerpo}</tbody></table></div></div>`
+    ? `<div class="card card-body border-0 shadow-sm mb-3"><div class="gantt-wrap"><table class="gantt">${cab}<tbody>${cuerpo}</tbody></table></div></div>`
     : `<div class="card card-body border-0 shadow-sm mb-3 hint">Sin planificación para los proyectos seleccionados.</div>`;
   return `<h2 class="rt">Gantt por proyecto</h2>${filtro}${tabla}`;
 }
