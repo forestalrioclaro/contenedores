@@ -546,7 +546,8 @@ function resumenMeses(modo) {
 function resumenUds() {
   const f = state.famFiltro;
   const enFiltro = p => !f || p.familia === f;
-  const familias = [...new Set(state.cotizaciones.flatMap(c => c.productos.map(p => p.familia).filter(Boolean)))].sort();
+  // Tipos del archivo de costos (campo PRODUCTO) + los que aparezcan en las cotizaciones
+  const familias = [...new Set([...['RC', 'RCC', 'RCI', 'RD', 'RDI'], ...state.cotizaciones.flatMap(c => c.productos.map(p => p.familia).filter(Boolean))])].sort();
   const cotsV = state.cotizaciones.filter(c => c.productos.some(enFiltro));
   const cols = [];
   cotsV.forEach(c => c.productos.filter(enFiltro).forEach(p => {
