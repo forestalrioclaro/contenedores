@@ -757,7 +757,7 @@ function ganttHTML() {
       return `<td class="c" style="background:${fondo}" title="${tit}">${fmt(v.P)}</td>`;
     }).join('');
     return `<tr><td class="nom">N° ${esc(f.c.numero)} · ${esc(f.c.cliente) || '(sin cliente)'}${cerrada ? ' <em>(cerrada)</em>' : ''}
-      <div class="hint">Planificado ${fmt(f.totP)} · Despachado ${fmt(f.totD)} · Saldo ${fmt(Math.max(f.totP - f.totD, 0))} uds</div></td>${celdas}</tr>`;
+      <div class="hint">Planificado ${fmt(f.totP)} · Despachado ${fmt(f.totD)} · Saldo ${fmt(saldoTotal(f.c))} uds</div></td>${celdas}</tr>`;
   }).join('');
   const tabla = filasMostrar.length
     ? `<div class="card card-body border-0 shadow-sm mb-3"><div class="gantt-wrap"><table class="gantt">${cab}<tbody>${cuerpo}</tbody></table></div></div>`
