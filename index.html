@@ -139,6 +139,19 @@ const cot = () => state.cotizaciones.find(c => c.id === state.sel);
 const hoy = () => new Date().toISOString().slice(0, 10);
 const despDe = (c, p) => c.rondas.reduce((s, r) => s + ((r.desp && r.desp[p.id]) || 0), 0);
 const saldoTotal = c => c.productos.reduce((s, p) => s + Math.max(p.pedido - despDe(c, p), 0), 0);
+// Cierre automático: saldo 0 => Cerrada; si vuelve a tener saldo, se reabre sola.
+// Si el usuario reabre a mano (reabierta), no se vuelve a cerrar hasta que su saldo sea > 0.
+function autoCerrar(c) {
+  if (!c.productos.length) return false;
+  const saldo = saldoTotal(c);
+  if (saldo > 0) {
+    delete c.reabierta;
+    if (c.estado === 'Cerrada' && c.cierre && c.cierre.tipo === 'automatica') { c.estado = 'Abierta'; delete c.cierre; return true; }
+    return false;
+  }
+  if (c.estado !== 'Cerrada' && !c.reabierta) { c.estado = 'Cerrada'; c.cierre = { tipo: 'automatica', fecha: hoy(), saldo: 0 }; return true; }
+  return false;
+}
 const coma = n => String(n).replace('.', ',');
 
 // Números que vienen de las hojas: 2,40 (texto) o 2.4 (número)
@@ -321,6 +334,7 @@ async function cargarTodo() {
       const s = JSON.parse(guardado[c.id]);
       c.estado = s.estado || c.estado;
       if (s.cierre) c.cierre = s.cierre;
+      if (s.reabierta) c.reabierta = true;
       if (s.cliente !== undefined) c.cliente = s.cliente;
       if (s.pais !== undefined) c.pais = s.pais;
       if (s.numero !== undefined) c.numero = s.numero;
@@ -353,12 +367,14 @@ async function cargarTodo() {
     const sinProgramar = Object.values(porCot).filter(c => !guardado[c.id]);
     sinProgramar.forEach(c => { c.rondas = rondasIniciales(); });
     state.cotizaciones = Object.values(porCot);
+    const cerradasAuto = state.cotizaciones.filter(c => autoCerrar(c));
     state.sel = state.cotizaciones.length ? state.cotizaciones[state.cotizaciones.length - 1].id : null;
     state.cargando = false; cargandoVisible(false);
     setGuardado('Conectado');
     render();
     sinProgramar.forEach(c => guardarCot(c));
     importarPais.forEach(c => guardarCot(c));
+    cerradasAuto.forEach(c => guardarCot(c));
   } catch (err) {
     state.cargando = false; cargandoVisible(false);
     pantallaConexion('Error al leer los datos: ' + err.message);
@@ -384,7 +400,7 @@ function guardarCot(c, intento = 0) {
   if (!c || !clave) return;
   const estado = JSON.stringify({
     nueva: !!c.nueva, eliminada: !!c.eliminada, numero: c.numero, anio: c.anio, cliente: c.cliente, pais: c.pais || '',
-    estado: c.estado, cierre: c.cierre || null, rondas: c.rondas, productos: c.productos
+    estado: c.estado, cierre: c.cierre || null, reabierta: !!c.reabierta, rondas: c.rondas, productos: c.productos
   });
   pendientes++;
   setGuardado('Guardando…');
@@ -896,6 +912,7 @@ document.getElementById('main').addEventListener('change', e => {
     if (isNaN(v)) delete r.desp[t.dataset.p];
     else r.desp[t.dataset.p] = v;
   }
+  autoCerrar(c);
   guardarCot(c);
   render();
 });
@@ -938,7 +955,7 @@ document.getElementById('main').addEventListener('click', e => {
     c.cierre = { tipo: 'cerrada', fecha: hoy(), saldo: saldoTotal(c) };
     c.estado = 'Cerrada';
   }
-  if (act === 'reabrir') { c.estado = 'Abierta'; delete c.cierre; }
+  if (act === 'reabrir') { c.estado = 'Abierta'; delete c.cierre; c.reabierta = true; }
   if (act === 'addProd') {
     c.productos.push({ id: uid(), nombre: 'Nuevo', largo: 0, palosRuma: 0, rumasDef: 0, pedido: 0 });
   }
