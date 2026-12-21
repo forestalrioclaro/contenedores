@@ -198,7 +198,8 @@ async function cargaMasiva(file) {
     if (existentes.has(id)) { resumen.ya++; return; }
     if (state.eliminadas.has(id)) { resumen.eliminadas++; return; }
     if (String(r['Estado Cotización'] || '').trim().toLowerCase() !== 'vendida') { resumen.noVendidas++; return; }
-    if (anioDe(r['Fecha Vendida']) !== 2026) { resumen.otroAnio++; return; }
+    const anio = anioDe(r['Fecha Vendida']);
+    if (!anio || anio < 2026) { resumen.otroAnio++; return; }
     const its = porProy[id] || [];
     if (!its.length) { resumen.sinItems++; return; }
     const productos = [];
@@ -215,12 +216,12 @@ async function cargaMasiva(file) {
       }
       p.pedido += aNumero(i['Cantidad']);
     });
-    nuevas.push({ id, numero: id, anio: 2026, estado: 'Abierta', origen: null,
+    nuevas.push({ id, numero: id, anio, estado: 'Abierta', origen: null,
       cliente: String(r['Cliente'] ?? '').trim(), pais: String(r['País Destino'] ?? '').trim(),
       nueva: true, productos, rondas: rondasIniciales() });
   });
   if (!nuevas.length) {
-    setGuardado(`No hay cotizaciones nuevas. Ya registradas: ${resumen.ya} · eliminadas: ${resumen.eliminadas} · no vendidas: ${resumen.noVendidas} · otro año: ${resumen.otroAnio} · sin líneas: ${resumen.sinItems}`);
+    setGuardado(`No hay cotizaciones nuevas. Ya registradas: ${resumen.ya} · eliminadas: ${resumen.eliminadas} · no vendidas: ${resumen.noVendidas} · vendidas antes de 2026: ${resumen.otroAnio} · sin líneas: ${resumen.sinItems}`);
     return;
   }
   const lista = nuevas.slice(0, 8).map(c => c.numero).join(', ') + (nuevas.length > 8 ? '…' : '');
