@@ -67,6 +67,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .table input:hover,.table input:focus{border-color:#00B255;background:#fff;outline:none}
 .table input.def{color:#898A8D}
 .table tr.ronda-fila > td{background:#E6F5FB}
+.table tr.acum > td{background:#EAF8F0}
+.table tr.falta > td{background:#FFF6D6}
 .table tr.ronda-fila input{background:#fff}
 .table input.dt{width:118px;text-align:left}
 .table input.txt{width:130px;text-align:left}
@@ -97,7 +99,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script>
 /* ---------- Conexión con Google (Apps Script + hojas de Google) ---------- */
 const API = 'https://script.google.com/macros/s/AKfycbw6r0zxG_1CQaxps5fUYpXgAN6GupEvVA4Rj73DVtretPlXS6STjsMK6MkcCDWrEDem/exec';
-const state = { sel: null, vista: 'cot', cotizaciones: [], cargando: false, error: '', maestro: [], mantCambios: {}, mantQ: '' };
+const state = { sel: null, vista: 'cot', cotizaciones: [], cargando: false, error: '', maestro: [], mantCambios: {}, mantQ: '', mesSel: null };
 let clave = localStorage.getItem('programacion_clave') || '';
 
 /* ---------- Utilidades ---------- */
@@ -497,17 +499,29 @@ function resumenMeses(modo) {
   const cel = v => v ? fmt(v) : '–';
   const totCot = cots.map(c => meses.reduce((s, k) => s + val(c, k), 0));
   const gran = totCot.reduce((a, b) => a + b, 0);
+  // Mes elegido: se acumula desde el primer mes hasta ese mes (inclusive)
+  const sel = state.mesSel && meses.includes(state.mesSel) ? state.mesSel : null;
+  const hasta = sel ? meses.filter(k => k <= sel) : [];
+  const acumCot = cots.map(c => hasta.reduce((s, k) => s + val(c, k), 0));
+  const acumTot = acumCot.reduce((a, b) => a + b, 0);
   const filas = meses.map(k => {
     const fila = cots.map(c => val(c, k));
-    return `<tr><td class="l">${mesTxt(k)}</td>${fila.map(v => `<td>${cel(v)}</td>`).join('')}<td><b>${cel(fila.reduce((a, b) => a + b, 0))}</b></td></tr>`;
+    const linea = `<tr><td class="l">${mesTxt(k)}</td>${fila.map(v => `<td>${cel(v)}</td>`).join('')}<td><b>${cel(fila.reduce((a, b) => a + b, 0))}</b></td></tr>`;
+    if (k !== sel) return linea;
+    return linea + `<tr class="acum"><td class="l"><b>Acumulado hasta ${mesTxt(sel)}</b></td>${acumCot.map(v => `<td><b>${cel(v)}</b></td>`).join('')}<td><b>${cel(acumTot)}</b></td></tr>`;
   }).join('') || `<tr><td colspan="${cots.length + 2}" class="l hint">Sin rondas</td></tr>`;
+  const falta = sel ? `<tr class="falta"><td class="l">Faltan después de ${mesTxt(sel)}</td>${totCot.map((v, i) => `<td>${cel(v - acumCot[i])}</td>`).join('')}<td>${cel(gran - acumTot)}</td></tr>` : '';
+  const opciones = `<option value="">Elegir mes para acumular</option>` + meses.map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${mesTxt(k)}</option>`).join('');
   return `
-    <h2 class="rt">${titulo}</h2>
+    <div class="d-flex align-items-center gap-3 flex-wrap mb-2">
+      <h2 class="rt mb-0">${titulo}</h2>
+      <select class="form-select form-select-sm" data-act="mesSel" style="width:auto">${opciones}</select>
+    </div>
     <div class="card card-body border-0 shadow-sm mb-3"><div class="wrap">
       <table class="table table-sm table-bordered align-middle mb-0">
         <thead><tr><th class="l">Mes</th>${cots.map(c => `<th>${etiqCot(c)}<div class="sub2">${esc(c.cliente) || '(sin cliente)'}</div></th>`).join('')}<th>Total</th></tr></thead>
         <tbody>${filas}</tbody>
-        <tfoot><tr><td class="l">Total</td>${totCot.map(v => `<td>${cel(v)}</td>`).join('')}<td>${cel(gran)}</td></tr></tfoot>
+        <tfoot>${falta}<tr><td class="l">Total</td>${totCot.map(v => `<td>${cel(v)}</td>`).join('')}<td>${cel(gran)}</td></tr></tfoot>
       </table>
     </div></div>`;
 }
@@ -671,6 +685,7 @@ document.getElementById('main').addEventListener('input', e => {
 document.getElementById('main').addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.act === 'mantCampo') { mantCambiar(t); return; }
+  if (t.dataset.act === 'mesSel') { state.mesSel = t.value || null; render(); return; }
   const c = cot();
   if (!c || !t.dataset.act) return;
   const act = t.dataset.act;
