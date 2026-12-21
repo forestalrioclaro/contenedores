@@ -181,11 +181,15 @@ async function cargarTodo() {
         if (p) Object.assign(p, sp); else c.productos.push(sp);
       });
     });
+    // Cotizaciones eliminadas en la app: no se muestran (los datos quedan en la hoja)
+    Object.entries(guardado).forEach(([id, txt]) => {
+      if (JSON.parse(txt).eliminada) delete porCot[id];
+    });
     // Cotizaciones creadas en la app que no están en el listado
     Object.entries(guardado).forEach(([id, txt]) => {
       if (porCot[id]) return;
       const s = JSON.parse(txt);
-      if (s.nueva) porCot[id] = Object.assign({ id, origen: null }, s);
+      if (s.nueva && !s.eliminada) porCot[id] = Object.assign({ id, origen: null }, s);
     });
     state.cotizaciones = Object.values(porCot);
     state.sel = state.cotizaciones.length ? state.cotizaciones[0].id : null;
@@ -202,7 +206,7 @@ async function cargarTodo() {
 function guardarCot(c) {
   if (!c || !clave) return;
   const estado = JSON.stringify({
-    nueva: !!c.nueva, numero: c.numero, anio: c.anio, cliente: c.cliente,
+    nueva: !!c.nueva, eliminada: !!c.eliminada, numero: c.numero, anio: c.anio, cliente: c.cliente,
     estado: c.estado, cierre: c.cierre || null, rondas: c.rondas, productos: c.productos
   });
   setGuardado('Guardando…');
@@ -363,11 +367,13 @@ function render() {
          <span class="chip cerr">Cerrada</span>
          <span>Cerrada el ${c.cierre ? c.cierre.fecha : ''} · saldo al cierre: <b>${fmt(c.cierre ? c.cierre.saldo : 0)}</b> uds</span>
          <button class="btn btn-outline-dark btn-sm" data-act="reabrir">Reabrir</button>
+         <button class="btn btn-outline-danger btn-sm" data-act="eliminar">Eliminar cotización</button>
        </div>`
     : `<div class="card card-body border-0 shadow-sm mb-3 estado">
          <span class="chip">Abierta</span>
          <span>Saldo por despachar: <b>${fmt(saldoTot)}</b> uds</span>
          <button class="btn btn-primary btn-sm" data-act="cerrar">Cerrar pedido o orden</button>
+         <button class="btn btn-outline-danger btn-sm" data-act="eliminar">Eliminar cotización</button>
        </div>`;
   m.innerHTML = `${navHTML()}${barraEstado}
     <fieldset ${cer ? 'disabled' : ''} class="fs">
@@ -555,6 +561,14 @@ document.getElementById('main').addEventListener('click', e => {
   const c = cot();
   if (!c) return;
 
+  if (act === 'eliminar') {
+    if (!confirm('¿Eliminar la cotización N° ' + (c.numero || '(sin N°)') + ' · ' + (c.cliente || '') + '? Deja de aparecer en la lista; sus datos quedan guardados en la hoja.')) return;
+    c.eliminada = true;
+    guardarCot(c);
+    state.cotizaciones = state.cotizaciones.filter(x => x.id !== c.id);
+    state.sel = state.cotizaciones.length ? state.cotizaciones[0].id : null;
+    render(); return;
+  }
   if (act === 'cerrar') {
     c.cierre = { tipo: 'cerrada', fecha: hoy(), saldo: saldoTotal(c) };
     c.estado = 'Cerrada';
