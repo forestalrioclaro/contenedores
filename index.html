@@ -86,6 +86,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <div id="lista" class="list-group list-group-flush"></div>
 </aside>
 <main id="main"></main>
+<div id="cargandoOverlay"><div class="card card-body border-0 shadow text-center px-5 py-4">
+  <div class="spinner-border text-success mb-2" role="status"></div>
+  <div><b>Cargando información…</b></div>
+</div></div>
 
 <script>
 /* ---------- Conexión con Google (Apps Script + hojas de Google) ---------- */
@@ -142,7 +146,7 @@ function llamar(accion) {
 }
 
 // Mensaje de carga en el centro de la pantalla mientras se leen datos desde Google
-function cargandoVisible(v) { document.getElementById('cargandoOverlay').classList.toggle('show', v); }
+function cargandoVisible(v) { const el = document.getElementById('cargandoOverlay'); if (el) el.classList.toggle('show', v); }
 async function cargarTodo() {
   state.cargando = true; state.error = ''; cargandoVisible(true); render();
   let prod, cots, plan;
@@ -751,9 +755,5 @@ document.getElementById('main').addEventListener('click', e => {
 
 if (clave) cargarTodo(); else pantallaClave();
 </script>
-<div id="cargandoOverlay"><div class="card card-body border-0 shadow text-center px-5 py-4">
-  <div class="spinner-border text-success mb-2" role="status"></div>
-  <div><b>Cargando información…</b></div>
-</div></div>
 </body>
 </html>
