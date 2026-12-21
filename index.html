@@ -542,8 +542,8 @@ function render() {
   const enc2 = `
     <th class="h2">FECHA</th><th class="h2">N° SEMANA</th>
     ${P.map(p => `<th class="h2">${esc(p.nombre)} x ${coma(p.largo)}</th>`).join('') || '<th class="h2">—</th>'}
-    ${P.map(p => `<th class="h2">${esc(p.nombre)}</th>`).join('') || '<th class="h2">—</th>'}
-    ${P.map(p => `<th class="h2">${esc(p.nombre)}</th>`).join('') || '<th class="h2">—</th>'}`;
+    ${P.map(p => `<th class="h2">${esc(p.nombre)} x ${coma(p.largo)}</th>`).join('') || '<th class="h2">—</th>'}
+    ${P.map(p => `<th class="h2">${esc(p.nombre)} x ${coma(p.largo)}</th>`).join('') || '<th class="h2">—</th>'}`;
 
   // Filas de rondas, en el orden de ingreso (como en la hoja)
   const filas = c.rondas.map(r => `
