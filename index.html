@@ -709,8 +709,8 @@ function ganttHTML() {
       const D = c.productos.reduce((a, p) => a + ((r.desp && r.desp[p.id]) || 0), 0);
       if (!P && !D) return;
       const k = semanaDe(r.fecha);
-      celdas[k] = celdas[k] || { P: 0, D: 0 };
-      celdas[k].P += P; celdas[k].D += D; totP += P; totD += D;
+      celdas[k] = celdas[k] || { P: 0, D: 0, C: 0 };
+      celdas[k].P += P; celdas[k].D += D; celdas[k].C += r.ctn || 0; totP += P; totD += D;
     });
     if (totP || totD) filas.push({ c, celdas, totP, totD });
   });
@@ -750,11 +750,11 @@ function ganttHTML() {
       const v = f.celdas[s];
       if (!v || !celdaVisible(cerrada, v)) return '<td class="c vacia"></td>';
       const total = Math.max(v.P, v.D), pend = Math.max(v.P - v.D, 0);
-      const tit = `Semana del ${s.slice(8)}/${s.slice(5, 7)} · Planificado ${fmt(v.P)} · Despachado ${fmt(v.D)} · Pendiente ${fmt(pend)} uds`;
-      if (cerrada) return `<td class="c" style="background:${GRIS}" title="${tit}">${fmt(v.P)}</td>`;
+      const tit = `Semana del ${s.slice(8)}/${s.slice(5, 7)} · Contenedores ${fmt(v.C)} · Planificado ${fmt(v.P)} · Despachado ${fmt(v.D)} · Pendiente ${fmt(pend)} uds`;
+      if (cerrada) return `<td class="c" style="background:${GRIS}" title="${tit}">${fmt(v.C)}</td>`;
       const pct = total ? v.D / total * 100 : 0;
       const fondo = pct >= 100 ? VERDE : `linear-gradient(90deg, ${VERDE} 0 ${pct}%, ${CELESTE} ${pct}% 100%)`;
-      return `<td class="c" style="background:${fondo}" title="${tit}">${fmt(v.P)}</td>`;
+      return `<td class="c" style="background:${fondo}" title="${tit}">${fmt(v.C)}</td>`;
     }).join('');
     return `<tr><td class="nom">N° ${esc(f.c.numero)} · ${esc(f.c.cliente) || '(sin cliente)'}${cerrada ? ' <em>(cerrada)</em>' : ''}
       <div class="hint">Planificado ${fmt(f.totP)} · Despachado ${fmt(f.totD)} · Saldo ${fmt(saldoTotal(f.c))} uds</div></td>${celdas}</tr>`;
