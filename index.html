@@ -101,10 +101,12 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .gantt-lista label{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gantt-leyenda{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin-bottom:10px}
 .gantt-leyenda i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
-.gantt{font-size:12px;border-collapse:separate;border-spacing:2px}
+.gantt{font-size:12px;border-collapse:collapse}
+.gantt th,.gantt td{border:1px solid #BFBFBF}
 .gantt th.w{font-size:11px;font-weight:700;padding:4px 2px;background:#EAF8F0;white-space:nowrap;text-align:center}
 .gantt td.nom{position:sticky;left:0;background:#fff;min-width:250px;padding:6px 8px;z-index:1;font-size:13px;text-align:left}
-.gantt td.c{width:74px;height:34px;text-align:center;color:#fff;font-weight:700;font-size:11px;border-radius:4px}
+.gantt th.nom{text-align:left;padding:6px 8px;background:#EAF8F0;position:sticky;left:0;z-index:2}
+.gantt td.c{width:74px;height:34px;text-align:center;color:#fff;font-weight:700;font-size:11px}
 .gantt td.vacia{background:#F4F4F4}
 .dialogo-fondo{position:fixed;inset:0;background:rgba(40,40,40,.25);display:flex;align-items:center;justify-content:center;z-index:3000}
 .dialogo-caja{background:#fff;border:2px solid #00B255;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:20px 24px;max-width:460px;width:90%;font-family:Lato,sans-serif;color:#333}
