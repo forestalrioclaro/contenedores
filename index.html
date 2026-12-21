@@ -287,7 +287,9 @@ function bancosDe(r, p) {
   return (r.rumas && r.rumas[p.id] !== undefined) ? r.rumas[p.id] : p.rumasDef;
 }
 // UDS PROGRAMADO = BANCOS X CTN × UDS BANCO × CTNRS
+// Rondas históricas importadas traen r.prog (programado = despachado); se quita si se edita la programación
 function progRonda(r, p) {
+  if (r.prog && r.prog[p.id] !== undefined) return r.prog[p.id];
   return bancosDe(r, p) * p.palosRuma * (r.ctn || 0);
 }
 function totales(c) {
@@ -636,11 +638,12 @@ document.getElementById('main').addEventListener('change', e => {
     const p = prod(), f = t.dataset.f, v = pIn(t.value);
     p[f] = (f === 'nombre') ? t.value : (isNaN(v) ? 0 : v);
   }
-  if (act === 'ctn') { const v = pIn(t.value); ronda().ctn = isNaN(v) ? 0 : v; }
+  if (act === 'ctn') { const v = pIn(t.value); delete ronda().prog; ronda().ctn = isNaN(v) ? 0 : v; }
   if (act === 'ctnReal') { const r = ronda(), v = pIn(t.value); if (isNaN(v)) delete r.ctnReal; else r.ctnReal = v; }
   if (act === 'fecha') ronda().fecha = t.value;
   if (act === 'rumas') {
     const r = ronda(), p = t.dataset.p, v = pIn(t.value);
+    delete r.prog;
     if (isNaN(v) || v === prod().rumasDef) delete r.rumas[p];
     else r.rumas[p] = v;
   }
