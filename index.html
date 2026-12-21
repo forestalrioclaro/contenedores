@@ -427,13 +427,15 @@ function render() {
   // Bloque de definición de productos (ARTICULO / LARGO / UDS BANCO / BN/CNT)
   const tipos = tiposProducto();
   const bloqueProd = P.map(p => {
+    const op = opcionesProd(p);
+    const selProd = (f, lista, actual) => `<select class="tipo-sel" data-act="pfield" data-p="${p.id}" data-f="${f}"><option value="">–</option>${lista.map(x => `<option value="${esc(x)}" ${x === actual ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
     const lista = p.familia && !tipos.includes(p.familia) ? [...tipos, p.familia].sort() : tipos;
     const tipoSel = `<select data-act="pfamilia" data-p="${p.id}" class="tipo-sel"><option value="">–</option>${lista.map(x => `<option value="${esc(x)}" ${x === p.familia ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
     return `
     <tr>
       <td class="l">${tipoSel}</td>
-      <td class="l"><input class="txt" data-act="pfield" data-p="${p.id}" data-f="nombre" value="${esc(p.nombre)}"></td>
-      <td><input class="num" data-act="pfield" data-p="${p.id}" data-f="largo" type="text" inputmode="decimal" value="${nIn(p.largo)}"></td>
+      <td class="l">${selProd('nombre', op.dias, p.nombre)}</td>
+      <td>${selProd('largo', op.largos, p.largo == null ? '' : coma(p.largo))}</td>
       <td><input class="num" data-act="pfield" data-p="${p.id}" data-f="palosRuma" type="text" inputmode="numeric" value="${nIn(p.palosRuma)}"></td>
       <td><input class="num" data-act="pfield" data-p="${p.id}" data-f="rumasDef" type="text" inputmode="numeric" value="${nIn(p.rumasDef)}"></td>
       <td><button class="btn btn-outline-danger btn-sm py-0" data-act="delProd" data-p="${p.id}" title="Quitar producto">×</button></td>
@@ -556,6 +558,18 @@ function resumenMeses(modo) {
     </div></div>`;
 }
 // Vista 3: cada proyecto ocupa 3 líneas (Solicitado, Enviado, Faltante); productos en columnas
+// Opciones de ARTICULO (diámetro) y LARGO para un producto, según la maestra y su tipo
+function opcionesProd(p) {
+  const tipo = p.familia || '';
+  const filas = state.maestro.filter(r => !tipo || r.PRODUCTO === tipo);
+  const dias = [...new Set(filas.map(r => String(r.DIAMETRO || '').trim()).filter(Boolean))];
+  if (p.nombre && !dias.includes(p.nombre)) dias.push(p.nombre);
+  dias.sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  const largosFilas = filas.filter(r => !p.nombre || String(r.DIAMETRO || '').trim() === p.nombre).map(r => aNumero(r.LARGO));
+  if (p.largo !== undefined && p.largo !== null && p.largo !== '') largosFilas.push(Number(p.largo));
+  const largos = [...new Set(largosFilas.filter(v => !isNaN(v) && v > 0))].sort((a, b) => a - b).map(v => coma(v));
+  return { dias, largos };
+}
 // Tipos de producto disponibles: los del archivo de costos + los que aparezcan en las cotizaciones
 function tiposProducto() {
   return [...new Set([...['RC', 'RCC', 'RCI', 'RD', 'RDI'], ...state.cotizaciones.flatMap(c => c.productos.map(p => p.familia).filter(Boolean))])].sort();
