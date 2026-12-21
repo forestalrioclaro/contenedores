@@ -423,15 +423,20 @@ function render() {
     </tr>`;
 
   // Bloque de definición de productos (ARTICULO / LARGO / UDS BANCO / BN/CNT)
-  const bloqueProd = P.map(p => `
+  const tipos = tiposProducto();
+  const bloqueProd = P.map(p => {
+    const lista = p.familia && !tipos.includes(p.familia) ? [...tipos, p.familia].sort() : tipos;
+    const tipoSel = `<select class="form-select form-select-sm" data-act="pfamilia" data-p="${p.id}" style="min-width:90px"><option value="">–</option>${lista.map(x => `<option value="${esc(x)}" ${x === p.familia ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+    return `
     <tr>
-      <td class="l">${esc(p.familia) || '–'}</td>
+      <td class="l">${tipoSel}</td>
       <td class="l"><input class="txt" data-act="pfield" data-p="${p.id}" data-f="nombre" value="${esc(p.nombre)}"></td>
       <td><input class="num" data-act="pfield" data-p="${p.id}" data-f="largo" type="text" inputmode="decimal" value="${nIn(p.largo)}"></td>
       <td><input class="num" data-act="pfield" data-p="${p.id}" data-f="palosRuma" type="text" inputmode="numeric" value="${nIn(p.palosRuma)}"></td>
       <td><input class="num" data-act="pfield" data-p="${p.id}" data-f="rumasDef" type="text" inputmode="numeric" value="${nIn(p.rumasDef)}"></td>
       <td><button class="btn btn-outline-danger btn-sm py-0" data-act="delProd" data-p="${p.id}" title="Quitar producto">×</button></td>
-    </tr>`).join('') || '<tr><td colspan="6" class="l hint">Sin productos.</td></tr>';
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" class="l hint">Sin productos.</td></tr>';
 
   // Bloque de orden (ARTICULO / LARGO / CANTIDAD) con lo programado para comparar
   const bloqueOrden = T.map(t => `
@@ -549,11 +554,15 @@ function resumenMeses(modo) {
     </div></div>`;
 }
 // Vista 3: cada proyecto ocupa 3 líneas (Solicitado, Enviado, Faltante); productos en columnas
+// Tipos de producto disponibles: los del archivo de costos + los que aparezcan en las cotizaciones
+function tiposProducto() {
+  return [...new Set([...['RC', 'RCC', 'RCI', 'RD', 'RDI'], ...state.cotizaciones.flatMap(c => c.productos.map(p => p.familia).filter(Boolean))])].sort();
+}
 function resumenUds() {
   const f = state.famFiltro;
   const enFiltro = p => !f || p.familia === f;
   // Tipos del archivo de costos (campo PRODUCTO) + los que aparezcan en las cotizaciones
-  const familias = [...new Set([...['RC', 'RCC', 'RCI', 'RD', 'RDI'], ...state.cotizaciones.flatMap(c => c.productos.map(p => p.familia).filter(Boolean))])].sort();
+  const familias = tiposProducto();
   const cotsV = state.cotizaciones.filter(c => c.productos.some(enFiltro));
   const cols = [];
   cotsV.forEach(c => c.productos.filter(enFiltro).forEach(p => {
@@ -726,6 +735,7 @@ document.getElementById('main').addEventListener('change', e => {
   const ronda = () => c.rondas.find(r => r.id === t.dataset.r);
 
   if (act === 'cotCampo') { c[t.dataset.f] = t.value; guardarCot(c); renderLista(); return; }
+  if (act === 'pfamilia') prod().familia = t.value;
   if (act === 'pfield') {
     const p = prod(), f = t.dataset.f, v = pIn(t.value);
     p[f] = (f === 'nombre') ? t.value : (isNaN(v) ? 0 : v);
