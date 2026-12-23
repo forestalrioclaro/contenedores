@@ -93,7 +93,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .anillo svg{width:100%;height:100%}
 .anillo .pista{fill:none;stroke:#E3E3E3;stroke-width:9}
 .anillo .arco{fill:none;stroke-width:9}
-.anillo .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:Raleway,sans-serif;font-weight:800;font-size:22px;color:#333}
+.anillo .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Raleway,sans-serif;font-weight:800;font-size:22px;color:#333;line-height:1.1}
+.anillo .num small{font-family:Lato,sans-serif;font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:.03em;color:var(--ink2);margin-top:2px}
 .anillo-txt{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--ink2)}
 .gantt-proy{margin-bottom:10px}
 .gantt-proy summary{cursor:pointer;font-weight:700;font-size:14px}
@@ -717,7 +718,7 @@ function render() {
   const anillo = `<div class="anillo-box"><div class="anillo" title="Despachado ${fmt(despTot)} de ${fmt(pedTot)} uds">
       <svg viewBox="0 0 100 100"><circle class="pista" cx="50" cy="50" r="42"/>
       <circle class="arco" cx="50" cy="50" r="42" stroke="${colAnillo}" stroke-dasharray="${Math.min(pctD, 100) / 100 * CIRC} ${CIRC}" transform="rotate(-90 50 50)"/></svg>
-      <div class="num">${pctD}%</div></div><div><div class="anillo-txt">despachado</div><div class="mt-1">${estadoPedido}</div></div></div>`;
+      <div class="num"><span>${pctD}%</span><small>despachado</small></div></div><div>${estadoPedido}</div></div>`;
   m.innerHTML = `${navHTML(accion + trash)}
     <fieldset ${cer ? 'disabled' : ''} class="fs">
     <div class="titulo">
