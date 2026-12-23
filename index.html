@@ -924,12 +924,12 @@ function generarPlanPDF(c) {
       <div><span>Estado</span><b>Pendiente de confirmación</b></div>
     </div>
     <h2>Rondas de despacho</h2>
-    <table><thead><tr><th class="l">Fecha</th><th>N° semana</th><th>Contenedores</th>${P.map(p => `<th>${esc(p.familia || '')} ${esc(p.nombre)} x ${coma(p.largo)} mts</th>`).join('')}<th>Total uds</th></tr></thead>
+    <table><thead><tr><th class="l">Fecha</th><th>N° semana</th><th>Contenedores</th>${P.map(p => `<th>${esc(p.familia || '')} ${esc(p.nombre)} x ${coma(p.largo)} mts</th>`).join('')}<th>Total unidades</th></tr></thead>
       <tbody>${filasR}</tbody>
       <tfoot><tr><td class="l" colspan="2">Total</td><td>${fmt(totCtn)}</td>${totProd.map(v => `<td>${fmt(v)}</td>`).join('')}<td>${fmt(totProd.reduce((a, b) => a + b, 0))}</td></tr></tfoot>
     </table>
     <h2>Productos</h2>
-    <table><thead><tr><th class="l">Producto</th><th class="l">Artículo</th><th>Largo (mts)</th><th>Uds pedidas</th></tr></thead><tbody>${filasP}</tbody></table>
+    <table><thead><tr><th class="l">Producto</th><th class="l">Artículo</th><th>Largo (mts)</th><th>Unidades pedidas</th></tr></thead><tbody>${filasP}</tbody></table>
   </body></html>`;
   const w = window.open('', '_blank');
   if (!w) { alert('El navegador bloqueó la ventana del PDF. Permite las ventanas emergentes de esta página.'); return; }
