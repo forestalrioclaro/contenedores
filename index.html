@@ -206,6 +206,11 @@ const saldoTotal = c => c.productos.reduce((s, p) => s + Math.max(p.pedido - des
 // Si el usuario reabre a mano (reabierta), no se vuelve a cerrar hasta que su saldo sea > 0.
 function autoCerrar(c) {
   if (!c.productos.length) return false;
+  // Sin cantidad pedida no hay nada que despachar: un producto recién agregado no cierra la cotización
+  if (!c.productos.some(p => (Number(p.pedido) || 0) > 0)) {
+    if (c.estado === 'Cerrada' && c.cierre && c.cierre.tipo === 'automatica') { c.estado = 'Abierta'; delete c.cierre; return true; }
+    return false;
+  }
   const saldo = saldoTotal(c);
   if (saldo > 0) {
     delete c.reabierta;
