@@ -744,9 +744,9 @@ const mesTxt = k => { const [y, m] = k.split('-'); return MESES[+m - 1] + ' ' + 
 const etiqCot = c => (c.numero ? 'N° ' + esc(c.numero) : '(sin N°)');
 
 function navHTML(acciones = '') {
-  const ops = [['cot','Cotizaciones'], ['prog','Contenedores programados'], ['real','Contenedores enviados'], ['uds','Unidades por producto'], ['mercado','Contenedores por mercado'], ['mercmant','Mercados'], ['gantt','Gantt por proyecto'], ['mant','Mantenedor de productos']];
+  const ops = [['cot','Cotizaciones'], ['prog','Contenedores programados'], ['real','Contenedores enviados'], ['uds','Unidades por producto'], ['mercado','Contenedores por mercado'], ['gantt','Gantt por proyecto'], ['mant','Mantenedor']];
   return `<div class="vistas">${ops.map(([v, t]) =>
-    `<button class="btn btn-sm ${state.vista === v ? 'btn-primary' : 'btn-outline-dark'}" data-act="vista" data-v="${v}">${t}</button>`).join('')}${acciones ? `<div class="ms-auto d-flex gap-2 align-items-center">${acciones}</div>` : ''}</div>`;
+    `<button class="btn btn-sm ${(v === 'mant' ? ['mant', 'mercmant'].includes(state.vista) : state.vista === v) ? 'btn-primary' : 'btn-outline-dark'}" data-act="vista" data-v="${v}">${t}</button>`).join('')}${acciones ? `<div class="ms-auto d-flex gap-2 align-items-center">${acciones}</div>` : ''}</div>`;
 }
 // Resumen de lo que agregó la carga masiva
 function cargaHTML() {
@@ -1067,6 +1067,9 @@ async function exportarMercado() {
 let mercEstado = '';
 const paisesConocidos = () => [...new Set([...state.cotizaciones.map(c => (c.pais || '').trim()), ...mercados.flatMap(m => m.paises)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
 function mercadosMant() {
+  return subTabsMant() + mercadosContenido();
+}
+function mercadosContenido() {
   const sinMerc = [...new Set(state.cotizaciones.map(c => (c.pais || '').trim()).filter(Boolean))]
     .filter(p => mercadoDe(p) === 'Otros').sort((a, b) => a.localeCompare(b, 'es'));
   const tarjetas = mercados.map((m, i) => `
@@ -1162,8 +1165,13 @@ function mantValor(i, f) {
   const raw = state.maestro[i][f === 'palos' ? 'CANTIDAD POR BANCO' : 'BANCOS POR CONTENEDOR'];
   return (raw === '' || raw == null) ? '' : coma(aNumero(raw));
 }
+// Pestañas dentro de Mantenedor: Mercados y Mantenedor de productos
+function subTabsMant() {
+  const btn = (v, t) => `<button class="btn btn-sm ${state.vista === v ? 'btn-primary' : 'btn-outline-secondary'}" data-act="vista" data-v="${v}">${t}</button>`;
+  return `<div class="d-flex gap-2 flex-wrap mb-3">${btn('mercmant', 'Mercados')}${btn('mant', 'Mantenedor de productos')}</div>`;
+}
 function renderMant() {
-  document.getElementById('main').innerHTML = navHTML() + `
+  document.getElementById('main').innerHTML = navHTML() + subTabsMant() + `
     <div class="card card-body border-0 shadow-sm">
       <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
         <h3 class="m-0 me-auto">Mantenedor de productos</h3>
