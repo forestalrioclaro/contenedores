@@ -150,7 +150,7 @@ main.gantt-activa .gantt-vista > .card:last-child > .gantt-wrap{flex:1;min-heigh
 <script>
 /* ---------- Conexión con Google (Apps Script + hojas de Google) ---------- */
 const API = 'https://script.google.com/macros/s/AKfycbw6r0zxG_1CQaxps5fUYpXgAN6GupEvVA4Rj73DVtretPlXS6STjsMK6MkcCDWrEDem/exec';
-const state = { sel: null, vista: 'cot', cotizaciones: [], cargando: false, error: '', maestro: [], mantCambios: {}, mantQ: '', mesSel: null, famFiltro: '', eliminadas: new Set(), ganttSel: null, ganttAbierto: false };
+const state = { sel: null, vista: 'cot', cotizaciones: [], cargando: false, error: '', maestro: [], mantCambios: {}, mantQ: '', mesSel: null, vAnio: '', vPais: '', famFiltro: '', eliminadas: new Set(), ganttSel: null, ganttAbierto: false };
 let clave = localStorage.getItem('programacion_clave') || '';
 
 /* ---------- Utilidades ---------- */
@@ -797,12 +797,24 @@ function resumenHTML() {
   return state.vista === 'uds' ? resumenUds() : resumenMeses(state.vista);
 }
 // Vistas 1 y 2: meses (filas) × proyectos (columnas)
+// Filtros de las vistas de contenedores: año y país de destino
+function cotsVista() {
+  return state.cotizaciones.filter(c => (!state.vAnio || String(c.anio || '') === state.vAnio) && (!state.vPais || (c.pais || '').trim() === state.vPais));
+}
+function opcionesVista() {
+  const anios = [...new Set(state.cotizaciones.map(c => String(c.anio || '')).filter(Boolean))].sort((a, b) => b - a);
+  const paises = [...new Set(state.cotizaciones.map(c => (c.pais || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  return { anios, paises };
+}
 function resumenMeses(modo) {
-  const cots = state.cotizaciones;
+  const cots = cotsVista();
   const meses = [...new Set(cots.flatMap(c => c.rondas.map(r => r.fecha.slice(0, 7))))].sort();
   const val = (c, k) => c.rondas.filter(r => r.fecha.slice(0, 7) === k)
     .reduce((s, r) => s + (r.ctn || 0), 0);
   const titulo = modo === 'prog' ? 'Contenedores programados' : 'Contenedores enviados';
+  const { anios, paises } = opcionesVista();
+  const selAnioV = `<select class="form-select form-select-sm" data-act="vAnio" style="width:auto"><option value="">Todos los años</option>${anios.map(a => `<option value="${a}" ${a === state.vAnio ? 'selected' : ''}>${a}</option>`).join('')}</select>`;
+  const selPaisV = `<select class="form-select form-select-sm" data-act="vPais" style="width:auto"><option value="">Todos los países</option>${paises.map(x => `<option value="${esc(x)}" ${x === state.vPais ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
   const cel = v => v ? fmt(v) : '–';
   const totCot = cots.map(c => meses.reduce((s, k) => s + val(c, k), 0));
   const gran = totCot.reduce((a, b) => a + b, 0);
@@ -822,7 +834,10 @@ function resumenMeses(modo) {
   return `
     <div class="d-flex align-items-center gap-3 flex-wrap mb-2">
       <h2 class="rt mb-0">${titulo}</h2>
+      ${selAnioV}
+      ${selPaisV}
       <select class="form-select form-select-sm" data-act="mesSel" style="width:auto">${opciones}</select>
+      <button class="btn btn-outline-secondary btn-sm" data-act="exportarMeses">Descargar Excel</button>
     </div>
     <div class="card card-body border-0 shadow-sm mb-3"><div class="wrap">
       <table class="table table-sm table-bordered align-middle mb-0">
@@ -831,6 +846,24 @@ function resumenMeses(modo) {
         <tfoot>${falta}<tr><td class="l">Total</td>${totCot.map(v => `<td>${cel(v)}</td>`).join('')}<td>${cel(gran)}</td></tr></tfoot>
       </table>
     </div></div>`;
+}
+// Descarga en Excel con la misma tabla de la vista (meses × cotizaciones) y los filtros activos
+async function exportarMeses(modo) {
+  await cargarLectorExcel();
+  const cots = cotsVista();
+  const meses = [...new Set(cots.flatMap(c => c.rondas.map(r => r.fecha.slice(0, 7))))].sort();
+  const val = (c, k) => c.rondas.filter(r => r.fecha.slice(0, 7) === k).reduce((s, r) => s + (r.ctn || 0), 0);
+  const filas = [
+    ['Mes', ...cots.map(c => (c.numero ? 'N° ' + c.numero : '(sin N°)') + ' · ' + (c.cliente || '(sin cliente)')), 'Total'],
+    ['País de destino', ...cots.map(c => c.pais || '–'), ''],
+    ...meses.map(k => { const f = cots.map(c => val(c, k)); return [mesTxt(k), ...f.map(v => v || ''), f.reduce((a, b) => a + b, 0)]; })
+  ];
+  const totCot = cots.map(c => meses.reduce((s, k) => s + val(c, k), 0));
+  filas.push(['Total', ...totCot, totCot.reduce((a, b) => a + b, 0)]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(filas), modo === 'prog' ? 'Programados' : 'Enviados');
+  const sufijo = [state.vAnio, state.vPais].filter(Boolean).map(t => t.replace(/[^\p{L}\p{N}]+/gu, '_')).join('_');
+  XLSX.writeFile(wb, (modo === 'prog' ? 'Contenedores_programados' : 'Contenedores_enviados') + (sufijo ? '_' + sufijo : '') + '.xlsx');
 }
 // Vista 3: cada proyecto ocupa 3 líneas (Solicitado, Enviado, Faltante); productos en columnas
 // Opciones de ARTICULO (diámetro) y LARGO para un producto, según la maestra y su tipo
@@ -1024,6 +1057,8 @@ document.getElementById('main').addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.act === 'mantCampo') { mantCambiar(t); return; }
   if (t.dataset.act === 'mesSel') { state.mesSel = t.value || null; render(); return; }
+  if (t.dataset.act === 'vAnio') { state.vAnio = t.value; render(); return; }
+  if (t.dataset.act === 'vPais') { state.vPais = t.value; render(); return; }
   if (t.dataset.act === 'famFiltro') { state.famFiltro = t.value; render(); return; }
   if (t.dataset.act === 'ganttColor') { state.ganttColor = t.value; render(); return; }
   if (t.dataset.act === 'ganttTodos') { state.ganttSel = t.checked ? null : new Set(); render(); return; }
@@ -1081,6 +1116,7 @@ document.getElementById('main').addEventListener('click', e => {
   if (act === 'reintentar') { cargarTodo(); return; }
   if (act === 'mantGuardar') { mantGuardar(); return; }
   if (act === 'vista') { state.vista = b.dataset.v; render(); return; }
+  if (act === 'exportarMeses') { exportarMeses(state.vista); return; }
   if (act === 'newCot') {
     const nueva = { id: uid(), nueva: true, numero: '', anio: new Date().getFullYear(), estado: 'Abierta', origen: null, cliente: '', productos: [], rondas: rondasIniciales() };
     state.cotizaciones.push(nueva);
