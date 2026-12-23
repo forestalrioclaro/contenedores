@@ -134,6 +134,7 @@ main.gantt-activa .gantt-vista > .card:last-child > .gantt-wrap{flex:1;min-heigh
     <div id="guardado" class="hint mb-2"></div>
     <input id="search" class="form-control form-control-sm" placeholder="Buscar por N° o cliente">
     <select id="filtroAnio" class="form-select form-select-sm mt-1"></select>
+    <select id="filtroPais" class="form-select form-select-sm mt-1"></select>
     <select id="filtroEstado" class="form-select form-select-sm mt-1"><option value="todos">Todos los proyectos</option><option value="abiertos">Proyectos abiertos</option><option value="cerrados">Proyectos cerrados</option></select>
     <div class="mt-2"><button class="btn btn-primary btn-sm w-100" data-act="newCot">+ Nueva cotización</button></div>
     <div class="mt-2"><button class="btn btn-outline-dark btn-sm w-100" data-act="cargaMasiva">Cargar Excel de exportación</button><input type="file" id="archivoCarga" accept=".xlsx" class="d-none"></div>
@@ -520,9 +521,16 @@ function renderLista() {
   selAnio.innerHTML = '<option value="">Todos los años</option>' + anios.map(a => `<option value="${a}">${a}</option>`).join('');
   selAnio.value = anios.includes(anioPrevio) ? anioPrevio : '';
   const anioF = selAnio.value;
+  // País de destino: lista de los países cargados, en orden alfabético
+  const selPais = document.getElementById('filtroPais');
+  const paises = [...new Set(state.cotizaciones.map(c => (c.pais || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  const paisPrevio = selPais.value;
+  selPais.innerHTML = '<option value="">Todos los países</option>' + paises.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+  selPais.value = paises.includes(paisPrevio) ? paisPrevio : '';
+  const paisF = selPais.value;
   // Orden: año más nuevo primero y, dentro del año, N° más alto primero
   const items = state.cotizaciones
-    .filter(c => estadoOk(c) && (!anioF || String(c.anio || '') === anioF) && (String(c.numero || '') + ' ' + (c.anio || '') + ' ' + c.cliente).toLowerCase().includes(q))
+    .filter(c => estadoOk(c) && (!anioF || String(c.anio || '') === anioF) && (!paisF || (c.pais || '').trim() === paisF) && (String(c.numero || '') + ' ' + (c.anio || '') + ' ' + c.cliente).toLowerCase().includes(q))
     .sort((a, b) => (Number(b.anio) || 0) - (Number(a.anio) || 0) || String(b.numero || '').localeCompare(String(a.numero || ''), undefined, { numeric: true }));
   document.getElementById('lista').innerHTML = items.map(c => `
     <div class="list-group-item list-group-item-action cot ${c.id === state.sel ? 'sel' : ''}" data-act="selCot" data-id="${c.id}">
@@ -994,6 +1002,7 @@ function mantGuardar(intento = 0) {
 document.getElementById('search').addEventListener('input', renderLista);
 document.getElementById('filtroEstado').addEventListener('change', renderLista);
 document.getElementById('filtroAnio').addEventListener('change', renderLista);
+document.getElementById('filtroPais').addEventListener('change', renderLista);
 document.getElementById('main').addEventListener('toggle', e => {
   if (e.target.classList && e.target.classList.contains('gantt-proy')) state.ganttAbierto = e.target.open;
 }, true);
