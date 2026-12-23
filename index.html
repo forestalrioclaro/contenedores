@@ -570,7 +570,7 @@ function renderLista() {
   const selAnio = document.getElementById('filtroAnio');
   const anios = [...new Set(state.cotizaciones.map(c => String(c.anio || '')).filter(Boolean))].sort((a, b) => b - a);
   const anioPrevio = selAnio.value;
-  selAnio.innerHTML = '<option value="">Todos los años</option>' + anios.map(a => `<option value="${a}">${a}</option>`).join('');
+  selAnio.innerHTML = '<option value="">Año de cotización: todos</option>' + anios.map(a => `<option value="${a}">Año de cotización: ${a}</option>`).join('');
   selAnio.value = anios.includes(anioPrevio) ? anioPrevio : '';
   const anioF = selAnio.value;
   // País de destino: lista de los países cargados, en orden alfabético
@@ -894,7 +894,7 @@ function mesVistaActual() {
 // Selectores de año y país de destino (los mismos en todas las vistas de contenedores)
 function filtrosVistaHTML() {
   const { anios, paises } = opcionesVista();
-  const selAnioV = `<select class="form-select form-select-sm" data-act="vAnio" style="width:auto"><option value="">Todos los años</option>${anios.map(a => `<option value="${a}" ${a === state.vAnio ? 'selected' : ''}>${a}</option>`).join('')}</select>`;
+  const selAnioV = `<select class="form-select form-select-sm" data-act="vAnio" style="width:auto"><option value="">Año de cotización: todos</option>${anios.map(a => `<option value="${a}" ${a === state.vAnio ? 'selected' : ''}>Año de cotización: ${a}</option>`).join('')}</select>`;
   const selMercV = `<select class="form-select form-select-sm" data-act="vMercado" style="width:auto"><option value="">Todos los mercados</option>${mercadosUsadosList().map(n => `<option value="${esc(n)}" ${n === state.vMercado ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   const selPaisV = `<select class="form-select form-select-sm" data-act="vPais" style="width:auto"><option value="">Todos los países</option>${paises.map(x => `<option value="${esc(x)}" ${x === state.vPais ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
   return selAnioV + selMercV + selPaisV;
@@ -1036,7 +1036,7 @@ async function exportarUds() {
   const { cols, sumas, LINEAS } = calcUds();
   const etiquetas = cols.map(col => `${col.nombre} x ${coma(col.largo)} mts`);
   const filtros = [
-    'Año: ' + (state.vAnio || 'todos'),
+    'Año de cotización: ' + (state.vAnio || 'todos'),
     'País de destino: ' + (state.vPais || 'todos'),
     'Tipo de producto: ' + (state.famFiltro || 'todos')
   ].join(' · ');
@@ -1085,7 +1085,7 @@ function datosMercado() {
   return { meses, grupos, totMes, total: totMes.reduce((a, b) => a + b, 0) };
 }
 function filtrosTxt(conTipo) {
-  const partes = ['Año: ' + (state.vAnio || 'todos'), 'Mercado: ' + (state.vMercado || 'todos'), 'País de destino: ' + (state.vPais || 'todos')];
+  const partes = ['Año de cotización: ' + (state.vAnio || 'todos'), 'Mercado: ' + (state.vMercado || 'todos'), 'País de destino: ' + (state.vPais || 'todos')];
   if (conTipo) partes.push('Tipo de producto: ' + (state.famFiltro || 'todos'));
   return partes.join(' · ');
 }
