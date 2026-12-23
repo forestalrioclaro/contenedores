@@ -907,7 +907,10 @@ function resumenMeses(modo) {
         <tbody>${filas}</tbody>
         <tfoot>${falta}<tr><td class="l">Total</td>${totCot.map(v => `<td>${cel(v)}</td>`).join('')}<td>${cel(gran)}</td></tr></tfoot>
       </table>
-    </div></div>`;
+    </div></div>
+    <div class="hint mb-3">${modo === 'prog'
+      ? 'Contenedores programados por mes en cada cotización, según la fecha de cada ronda. Cada columna es una cotización y la fila final suma todos los meses.'
+      : 'Contenedores de cada ronda por mes en cada cotización, según la fecha de la ronda. Cada columna es una cotización y la fila final suma todos los meses.'}</div>`;
 }
 // Descarga en Excel con la misma tabla de la vista (meses × cotizaciones) y los filtros activos
 async function exportarMeses(modo) {
