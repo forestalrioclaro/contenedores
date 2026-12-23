@@ -617,6 +617,8 @@ function render() {
   if (clave && VISTA_HASH[state.vista] && location.hash.slice(1) !== VISTA_HASH[state.vista]) location.hash = VISTA_HASH[state.vista];
   if (!clave) { pantallaClave(); return; }
   renderLista();
+  const bNueva = document.querySelector('[data-act="newCot"]');
+  if (bNueva) bNueva.textContent = state.vista === 'plan' ? '+ Nueva planificación' : '+ Nueva cotización';
   document.getElementById('main').classList.toggle('gantt-activa', state.vista === 'gantt');
   if (state.vista === 'mant') { renderMant(); return; }
   if (state.vista === 'plan' && !(cot() && cot().plan)) { document.getElementById('main').innerHTML = navHTML() + planVacioHTML(); return; }
@@ -1447,6 +1449,7 @@ document.getElementById('lista').addEventListener('click', e => {
 // El botón "+ Nueva cotización" está en la barra lateral (aside), fuera de #main
 document.querySelector('aside').addEventListener('click', e => {
   if (!e.target.closest('[data-act="newCot"]')) return;
+  if (state.vista === 'plan') { state.sel = null; render(); return; } // en Planificación previa, abre el formulario para una planificación nueva
   const nueva = { id: uid(), nueva: true, numero: '', anio: new Date().getFullYear(), estado: 'Abierta', origen: null, cliente: '', productos: [], rondas: rondasIniciales() };
   state.cotizaciones.push(nueva);
   state.sel = nueva.id;
