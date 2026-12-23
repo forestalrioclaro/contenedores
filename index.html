@@ -814,7 +814,7 @@ function ganttHTML() {
       </div>
       <div class="hint mt-2">Los números son contenedores programados por semana. Despachado y saldo se ven en unidades.</div>
     </div>`;
-  const cab = semanas.length ? `<thead><tr><th class="nom" style="text-align:left">Proyecto</th>${semanas.map(s => `<th class="w">${s.slice(8)}/${s.slice(5, 7)}</th>`).join('')}</tr></thead>` : '';
+  const cab = semanas.length ? `<thead><tr><th class="nom" style="text-align:left">Proyecto</th>${semanas.map(s => `<th class="w">${s.slice(8)}/${s.slice(5, 7)}<div class="sub2">${s.slice(0, 4)}</div></th>`).join('')}</tr></thead>` : '';
   const cuerpo = filasMostrar.map(f => {
     const cerrada = f.c.estado === 'Cerrada';
     const celdas = semanas.map(s => {
