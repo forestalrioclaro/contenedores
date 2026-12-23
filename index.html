@@ -151,7 +151,7 @@ main.gantt-activa .gantt-vista > .card:last-child > .gantt-wrap{flex:1;min-heigh
 <script>
 /* ---------- Conexión con Google (Apps Script + hojas de Google) ---------- */
 const API = 'https://script.google.com/macros/s/AKfycbw6r0zxG_1CQaxps5fUYpXgAN6GupEvVA4Rj73DVtretPlXS6STjsMK6MkcCDWrEDem/exec';
-const state = { sel: null, vista: 'cot', cotizaciones: [], cargando: false, error: '', maestro: [], mantCambios: {}, mantQ: '', mesSel: null, vAnio: '', vMercado: '', vPais: '', vMes: '', famFiltro: '', eliminadas: new Set(), ganttSel: null, ganttAbierto: false };
+const state = { sel: null, vista: 'cot', cotizaciones: [], cargando: false, error: '', maestro: [], mantCambios: {}, mantQ: '', mesSel: null, vAnio: '', vMercado: '', vPais: '', vMes: '', mercCerrados: new Set(), famFiltro: '', eliminadas: new Set(), ganttSel: null, ganttAbierto: false };
 let clave = localStorage.getItem('programacion_clave') || '';
 
 /* ---------- Utilidades ---------- */
@@ -1028,14 +1028,25 @@ function datosMercado() {
     c.rondas.forEach(r => {
       const m = r.fecha.slice(0, 7);
       if (!meses.includes(m)) return;
-      const g = mapa[k] = mapa[k] || { pais: k, porMes: {}, ctn: 0 };
+      const g = mapa[k] = mapa[k] || { pais: k, mercado: mercadoDe(k), porMes: {}, ctn: 0 };
       g.porMes[m] = (g.porMes[m] || 0) + (r.ctn || 0);
       g.ctn += r.ctn || 0;
     });
   });
-  const filas = Object.values(mapa).filter(f => f.ctn > 0).sort((a, b) => b.ctn - a.ctn || a.pais.localeCompare(b.pais, 'es'));
-  const totMes = meses.map(m => filas.reduce((a, f) => a + (f.porMes[m] || 0), 0));
-  return { meses, filas, totMes, total: totMes.reduce((a, b) => a + b, 0) };
+  const orden = mercadosUsadosList();
+  const grupos = [];
+  Object.values(mapa).filter(f => f.ctn > 0)
+    .sort((a, b) => b.ctn - a.ctn || a.pais.localeCompare(b.pais, 'es'))
+    .forEach(f => {
+      let g = grupos.find(x => x.nombre === f.mercado);
+      if (!g) { g = { nombre: f.mercado, porMes: {}, ctn: 0, paises: [] }; grupos.push(g); }
+      g.paises.push(f);
+      meses.forEach(m => { g.porMes[m] = (g.porMes[m] || 0) + (f.porMes[m] || 0); });
+      g.ctn += f.ctn;
+    });
+  grupos.sort((a, b) => orden.indexOf(a.nombre) - orden.indexOf(b.nombre));
+  const totMes = meses.map(m => grupos.reduce((a, g) => a + (g.porMes[m] || 0), 0));
+  return { meses, grupos, totMes, total: totMes.reduce((a, b) => a + b, 0) };
 }
 function filtrosTxt(conTipo) {
   const partes = ['Año: ' + (state.vAnio || 'todos'), 'Mercado: ' + (state.vMercado || 'todos'), 'País de destino: ' + (state.vPais || 'todos')];
@@ -1046,10 +1057,14 @@ function sufijoArchivo(conTipo) {
   return [state.vAnio, state.vMercado, state.vPais, conTipo ? state.famFiltro : ''].filter(Boolean).map(t => t.replace(/[^\p{L}\p{N}]+/gu, '_')).join('_');
 }
 function resumenMercado() {
-  const { meses, filas, totMes, total } = datosMercado();
+  const { meses, grupos, totMes, total } = datosMercado();
   const cel = v => v ? fmt(v) : '–';
-  const cuerpo = filas.map(f => `<tr><td class="l">${esc(f.pais)}</td>${meses.map(m => `<td>${cel(f.porMes[m] || 0)}</td>`).join('')}<td><b>${fmt(f.ctn)}</b></td></tr>`).join('')
-    || `<tr><td colspan="${meses.length + 2}" class="l hint">Sin rondas</td></tr>`;
+  const cuerpo = grupos.map(g => {
+    const abierto = !state.mercCerrados.has(g.nombre);
+    const cab = `<tr class="table-light"><td class="l"><button class="btn btn-sm btn-link text-dark p-0 me-1" style="text-decoration:none" data-act="mercToggle" data-m="${esc(g.nombre)}" aria-expanded="${abierto}" aria-label="${abierto ? 'Cerrar' : 'Abrir'} ${esc(g.nombre)}">${abierto ? '▾' : '▸'}</button><b>${esc(g.nombre)}</b></td>${meses.map(m => `<td><b>${cel(g.porMes[m] || 0)}</b></td>`).join('')}<td><b>${fmt(g.ctn)}</b></td></tr>`;
+    if (!abierto) return cab;
+    return cab + g.paises.map(f => `<tr><td class="l ps-4">${esc(f.pais)}</td>${meses.map(m => `<td>${cel(f.porMes[m] || 0)}</td>`).join('')}<td>${fmt(f.ctn)}</td></tr>`).join('');
+  }).join('') || `<tr><td colspan="${meses.length + 2}" class="l hint">Sin rondas</td></tr>`;
   const mesAct = mesVistaActual();
   const selMes = `<select class="form-select form-select-sm" data-act="vMes" style="width:auto"><option value="">Todos los meses</option>${mesesVista().map(k => `<option value="${k}" ${k === mesAct ? 'selected' : ''}>${mesTxt(k)}</option>`).join('')}</select>`;
   return `
@@ -1061,7 +1076,7 @@ function resumenMercado() {
     </div>
     <div class="card card-body border-0 shadow-sm mb-3"><div class="wrap">
       <table class="table table-sm table-bordered align-middle mb-0">
-        <thead><tr><th class="l">País de destino</th>${meses.map(m => `<th>${mesTxt(m)}</th>`).join('')}<th>Total</th></tr></thead>
+        <thead><tr><th class="l">Mercado · País de destino</th>${meses.map(m => `<th>${mesTxt(m)}</th>`).join('')}<th>Total</th></tr></thead>
         <tbody>${cuerpo}</tbody>
         <tfoot><tr><td class="l">Total</td>${totMes.map(v => `<td>${cel(v)}</td>`).join('')}<td><b>${cel(total)}</b></td></tr></tfoot>
       </table>
@@ -1070,13 +1085,16 @@ function resumenMercado() {
 // Descargas en Excel de los dos resúmenes, con los filtros activos
 async function exportarMercado() {
   await cargarLectorExcel();
-  const { meses, filas, totMes, total } = datosMercado();
+  const { meses, grupos, totMes, total } = datosMercado();
   const mesAct = mesVistaActual();
   const hoja = [
     ['Filtros', filtrosTxt(false) + (mesAct ? ' · Mes: ' + mesTxt(mesAct) : '')],
-    ['País de destino', ...meses.map(mesTxt), 'Total'],
-    ...filas.map(f => [f.pais, ...meses.map(m => f.porMes[m] || ''), f.ctn]),
-    ['Total', ...totMes.map(v => v || ''), total]
+    ['Mercado', 'País de destino', ...meses.map(mesTxt), 'Total'],
+    ...grupos.flatMap(g => [
+      [g.nombre, 'Total mercado', ...meses.map(m => g.porMes[m] || ''), g.ctn],
+      ...g.paises.map(f => [g.nombre, f.pais, ...meses.map(m => f.porMes[m] || ''), f.ctn])
+    ]),
+    ['Total', '', ...totMes.map(v => v || ''), total]
   ];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(hoja), 'Mercado');
@@ -1362,6 +1380,7 @@ document.getElementById('main').addEventListener('click', e => {
   if (!b || b.tagName === 'INPUT' || b.tagName === 'SELECT') return;
   const act = b.dataset.act;
   if (act === 'cerrarCarga') { state.vista = 'cot'; render(); return; }
+  if (act === 'mercToggle') { const m = b.dataset.m; if (state.mercCerrados.has(m)) state.mercCerrados.delete(m); else state.mercCerrados.add(m); render(); return; }
 
   if (act === 'entrar') {
     const v = (document.getElementById('clave').value || '').trim();
