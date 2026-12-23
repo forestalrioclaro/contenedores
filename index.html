@@ -540,7 +540,13 @@ function renderLista() {
 }
 
 /* ---------- Render: hoja ---------- */
+// Vistas en la URL: #cotizaciones, #contenedoresprogramados, etc.
+const HASH_VISTA = { cotizaciones: 'cot', contenedoresprogramados: 'prog', contenedoresenviados: 'real', unidadesporproducto: 'uds', gantt: 'gantt', mantenedor: 'mant' };
+const VISTA_HASH = Object.fromEntries(Object.entries(HASH_VISTA).map(([h, v]) => [v, h]));
+function vistaDesdeHash() { return HASH_VISTA[decodeURIComponent(location.hash.slice(1)).toLowerCase()] || null; }
 function render() {
+  // La URL refleja la vista actual (no se toca en la pantalla de carga ni de clave)
+  if (clave && VISTA_HASH[state.vista] && location.hash.slice(1) !== VISTA_HASH[state.vista]) location.hash = VISTA_HASH[state.vista];
   if (!clave) { pantallaClave(); return; }
   renderLista();
   document.getElementById('main').classList.toggle('gantt-activa', state.vista === 'gantt');
@@ -1160,6 +1166,8 @@ document.getElementById('main').addEventListener('click', e => {
   render();
 });
 
+state.vista = vistaDesdeHash() || state.vista;
+window.addEventListener('hashchange', () => { const v = vistaDesdeHash(); if (v && v !== state.vista && clave) { state.vista = v; render(); } });
 if (clave) cargarTodo(); else pantallaClave();
 </script>
 </body>
