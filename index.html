@@ -917,8 +917,8 @@ async function generarPlanPDF(c) {
   doc.setDrawColor(...VERDE); doc.setLineWidth(0.8); doc.line(mx, 22, 297 - mx, 22);
   // Datos
   const campos = [
-    ['N° cotización', c.numero || '—'], ['Año', String(c.anio || '')], ['Fecha de emisión', dmy(hoy())],
-    ['Cliente', c.cliente || '—'], ['País de destino', c.pais || '—'], ['Estado', 'Pendiente de confirmación']
+    ['N° cotización', c.numero || '—'], ['Año', String(c.anio || '')], ['Cliente', c.cliente || '—'],
+    ['País de destino', c.pais || '—'], ['Estado', 'Pendiente de confirmación']
   ];
   campos.forEach(([k, v], i) => {
     const x = mx + (i % 3) * 92, y = 30 + Math.floor(i / 3) * 12;
