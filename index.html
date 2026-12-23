@@ -892,11 +892,10 @@ function opcionesProd(p) {
 function tiposProducto() {
   return [...new Set([...['RC', 'RCC', 'RCI', 'RD', 'RDI'], ...state.cotizaciones.flatMap(c => c.productos.map(p => p.familia).filter(Boolean))])].sort();
 }
-function resumenUds() {
+// Cálculo de la vista de unidades (respeta año, país y tipo de producto)
+function calcUds() {
   const f = state.famFiltro;
   const enFiltro = p => !f || p.familia === f;
-  // Tipos del archivo de costos (campo PRODUCTO) + los que aparezcan en las cotizaciones
-  const familias = tiposProducto();
   const cotsV = cotsVista().filter(c => c.productos.some(enFiltro));
   const cols = [];
   cotsV.forEach(c => c.productos.filter(enFiltro).forEach(p => {
@@ -912,6 +911,12 @@ function resumenUds() {
   const sumas = cols.map(col => cotsV.map(c => celda(c, col)).filter(Boolean)
     .reduce((a, x) => ({ sol: a.sol + x.sol, env: a.env + x.env, falt: a.falt + x.falt }), { sol: 0, env: 0, falt: 0 }));
   const LINEAS = [['Solicitado', 'sol'], ['Enviado', 'env'], ['Faltante', 'falt']];
+  return { f, enFiltro, cotsV, cols, celda, sumas, LINEAS };
+}
+function resumenUds() {
+  const { f, enFiltro, cotsV, cols, celda, sumas, LINEAS } = calcUds();
+  // Tipos del archivo de costos (campo PRODUCTO) + los que aparezcan en las cotizaciones
+  const familias = tiposProducto();
   const clase = (key, v) => key === 'falt' && v < 0 ? 'neg' : '';
   const cuerpo = cotsV.map(c => LINEAS.map(([lab, key], i) => `<tr>
       ${i === 0 ? `<td class="l fija1" rowspan="3">${etiqCot(c)} · ${esc(c.cliente) || '(sin cliente)'}</td>` : ''}
@@ -932,6 +937,7 @@ function resumenUds() {
       <h2 class="rt mb-0">Unidades por producto</h2>
       <select class="form-select form-select-sm" data-act="famFiltro" style="width:auto">${opciones}</select>
       ${filtrosVistaHTML()}
+      <button class="btn btn-outline-secondary btn-sm" data-act="exportarUds">Descargar resumen Excel</button>
     </div>
     <div class="card card-body border-0 shadow-sm mb-3"><div class="wrap wrap-uds">
       <table class="table table-sm table-bordered align-middle mb-0">
@@ -940,6 +946,30 @@ function resumenUds() {
         <tfoot>${pie}</tfoot>
       </table>
     </div></div>`;
+}
+
+// Descarga en Excel solo con los totales por producto (Solicitado, Enviado, Faltante), según los filtros activos
+async function exportarUds() {
+  await cargarLectorExcel();
+  const { cols, sumas, LINEAS } = calcUds();
+  const etiquetas = cols.map(col => `${col.nombre} x ${coma(col.largo)} mts`);
+  const filtros = [
+    'Año: ' + (state.vAnio || 'todos'),
+    'País de destino: ' + (state.vPais || 'todos'),
+    'Tipo de producto: ' + (state.famFiltro || 'todos')
+  ].join(' · ');
+  const filas = [
+    ['Filtros', filtros],
+    ['Concepto', ...etiquetas, 'Total'],
+    ...LINEAS.map(([lab, key]) => {
+      const vals = sumas.map(s => s[key]);
+      return [lab, ...vals, vals.reduce((a, b) => a + b, 0)];
+    })
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(filas), 'Totales');
+  const sufijo = [state.vAnio, state.vPais, state.famFiltro].filter(Boolean).map(t => t.replace(/[^\p{L}\p{N}]+/gu, '_')).join('_');
+  XLSX.writeFile(wb, 'Unidades_por_producto_resumen' + (sufijo ? '_' + sufijo : '') + '.xlsx');
 }
 
 /* ---------- Mantenedor de productos ---------- */
@@ -1128,6 +1158,7 @@ document.getElementById('main').addEventListener('click', e => {
   if (act === 'mantGuardar') { mantGuardar(); return; }
   if (act === 'vista') { state.vista = b.dataset.v; render(); return; }
   if (act === 'exportarMeses') { exportarMeses(state.vista); return; }
+  if (act === 'exportarUds') { exportarUds(); return; }
   if (act === 'newCot') {
     const nueva = { id: uid(), nueva: true, numero: '', anio: new Date().getFullYear(), estado: 'Abierta', origen: null, cliente: '', productos: [], rondas: rondasIniciales() };
     state.cotizaciones.push(nueva);
