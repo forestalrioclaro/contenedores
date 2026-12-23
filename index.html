@@ -814,7 +814,10 @@ function ganttHTML() {
       </div>
       <div class="hint mt-2">Los números son contenedores programados por semana. Despachado y saldo se ven en unidades.</div>
     </div>`;
-  const cab = semanas.length ? `<thead><tr><th class="nom" style="text-align:left">Proyecto</th>${semanas.map(s => `<th class="w">${s.slice(8)}/${s.slice(5, 7)}<div class="sub2">${s.slice(0, 4)}</div></th>`).join('')}</tr></thead>` : '';
+  // Encabezado en dos filas: año (celda combinada por años consecutivos) y fecha de cada semana
+  const anos = [];
+  semanas.forEach(s => { const y = s.slice(0, 4), u = anos[anos.length - 1]; if (u && u.y === y) u.n++; else anos.push({ y, n: 1 }); });
+  const cab = semanas.length ? `<thead><tr><th class="nom" rowspan="2" style="text-align:left;top:0">Proyecto</th>${anos.map(a => `<th colspan="${a.n}" style="top:0;height:24px;font-size:12px;font-weight:700;text-align:center;background:#D6F0E2;padding:3px 2px">${a.y}</th>`).join('')}</tr><tr>${semanas.map(s => `<th class="w" style="top:24px">${s.slice(8)}/${s.slice(5, 7)}</th>`).join('')}</tr></thead>` : '';
   const cuerpo = filasMostrar.map(f => {
     const cerrada = f.c.estado === 'Cerrada';
     const celdas = semanas.map(s => {
