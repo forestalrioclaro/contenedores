@@ -541,7 +541,7 @@ function renderLista() {
 
 /* ---------- Render: hoja ---------- */
 // Vistas en la URL: #cotizaciones, #contenedoresprogramados, etc.
-const HASH_VISTA = { cotizaciones: 'cot', contenedoresprogramados: 'prog', contenedoresenviados: 'real', unidadesporproducto: 'uds', gantt: 'gantt', mantenedor: 'mant' };
+const HASH_VISTA = { cotizaciones: 'cot', contenedoresprogramados: 'prog', contenedoresenviados: 'real', unidadesporproducto: 'uds', contenedorespormercado: 'mercado', unidadesporcliente: 'clientes', gantt: 'gantt', mantenedor: 'mant' };
 const VISTA_HASH = Object.fromEntries(Object.entries(HASH_VISTA).map(([h, v]) => [v, h]));
 function vistaDesdeHash() { return HASH_VISTA[decodeURIComponent(location.hash.slice(1)).toLowerCase()] || null; }
 function render() {
@@ -712,7 +712,7 @@ const mesTxt = k => { const [y, m] = k.split('-'); return MESES[+m - 1] + ' ' + 
 const etiqCot = c => (c.numero ? 'N° ' + esc(c.numero) : '(sin N°)');
 
 function navHTML(acciones = '') {
-  const ops = [['cot','Cotizaciones'], ['prog','Contenedores programados'], ['real','Contenedores enviados'], ['uds','Unidades por producto'], ['gantt','Gantt por proyecto'], ['mant','Mantenedor de productos']];
+  const ops = [['cot','Cotizaciones'], ['prog','Contenedores programados'], ['real','Contenedores enviados'], ['uds','Unidades por producto'], ['mercado','Contenedores por mercado'], ['clientes','Unidades por cliente'], ['gantt','Gantt por proyecto'], ['mant','Mantenedor de productos']];
   return `<div class="vistas">${ops.map(([v, t]) =>
     `<button class="btn btn-sm ${state.vista === v ? 'btn-primary' : 'btn-outline-dark'}" data-act="vista" data-v="${v}">${t}</button>`).join('')}${acciones ? `<div class="ms-auto d-flex gap-2 align-items-center">${acciones}</div>` : ''}</div>`;
 }
@@ -801,6 +801,8 @@ function ganttHTML() {
 function resumenHTML() {
   if (state.vista === 'carga') return cargaHTML();
   if (state.vista === 'gantt') return ganttHTML();
+  if (state.vista === 'mercado') return resumenMercado();
+  if (state.vista === 'clientes') return resumenClientes();
   return state.vista === 'uds' ? resumenUds() : resumenMeses(state.vista);
 }
 // Vistas 1 y 2: meses (filas) × proyectos (columnas)
@@ -970,6 +972,117 @@ async function exportarUds() {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(filas), 'Totales');
   const sufijo = [state.vAnio, state.vPais, state.famFiltro].filter(Boolean).map(t => t.replace(/[^\p{L}\p{N}]+/gu, '_')).join('_');
   XLSX.writeFile(wb, 'Unidades_por_producto_resumen' + (sufijo ? '_' + sufijo : '') + '.xlsx');
+}
+
+/* ---------- Resúmenes por mercado y por cliente ---------- */
+// Contenedores por país de destino (usa año y país del filtro)
+function datosMercado() {
+  const mapa = {};
+  cotsVista().forEach(c => {
+    const k = (c.pais || '').trim() || 'Sin país';
+    const g = mapa[k] = mapa[k] || { pais: k, cots: 0, ctn: 0 };
+    g.cots++;
+    g.ctn += c.rondas.reduce((a, r) => a + (r.ctn || 0), 0);
+  });
+  return Object.values(mapa).sort((a, b) => b.ctn - a.ctn || a.pais.localeCompare(b.pais, 'es'));
+}
+// Unidades por cliente (usa año, país y tipo de producto del filtro)
+function datosClientes() {
+  const f = state.famFiltro;
+  const enFiltro = p => !f || p.familia === f;
+  const mapa = {};
+  cotsVista().filter(c => c.productos.some(enFiltro)).forEach(c => {
+    const k = (c.cliente || '').trim() || '(sin cliente)';
+    const g = mapa[k] = mapa[k] || { cliente: k, cots: 0, sol: 0, env: 0, falt: 0 };
+    g.cots++;
+    c.productos.filter(enFiltro).forEach(p => {
+      const d = despDe(c, p), sol = p.pedido || 0;
+      g.sol += sol; g.env += d; g.falt += sol - d;
+    });
+  });
+  return Object.values(mapa).sort((a, b) => b.sol - a.sol || a.cliente.localeCompare(b.cliente, 'es'));
+}
+function filtrosTxt(conTipo) {
+  const partes = ['Año: ' + (state.vAnio || 'todos'), 'País de destino: ' + (state.vPais || 'todos')];
+  if (conTipo) partes.push('Tipo de producto: ' + (state.famFiltro || 'todos'));
+  return partes.join(' · ');
+}
+function sufijoArchivo(conTipo) {
+  return [state.vAnio, state.vPais, conTipo ? state.famFiltro : ''].filter(Boolean).map(t => t.replace(/[^\p{L}\p{N}]+/gu, '_')).join('_');
+}
+function resumenMercado() {
+  const datos = datosMercado();
+  const tot = datos.reduce((a, d) => ({ cots: a.cots + d.cots, ctn: a.ctn + d.ctn }), { cots: 0, ctn: 0 });
+  const filas = datos.map(d => `<tr><td class="l">${esc(d.pais)}</td><td>${fmt(d.cots)}</td><td><b>${fmt(d.ctn)}</b></td></tr>`).join('')
+    || '<tr><td colspan="3" class="l hint">Sin cotizaciones</td></tr>';
+  return `
+    <div class="d-flex align-items-center gap-3 flex-wrap mb-2">
+      <h2 class="rt mb-0">Contenedores por mercado</h2>
+      ${filtrosVistaHTML()}
+      <button class="btn btn-outline-secondary btn-sm" data-act="exportarMercado">Descargar Excel</button>
+    </div>
+    <div class="card card-body border-0 shadow-sm mb-3"><div class="wrap">
+      <table class="table table-sm table-bordered align-middle mb-0">
+        <thead><tr><th class="l">País de destino</th><th>N° cotizaciones</th><th>Contenedores</th></tr></thead>
+        <tbody>${filas}</tbody>
+        <tfoot><tr><td class="l">Total</td><td>${fmt(tot.cots)}</td><td><b>${fmt(tot.ctn)}</b></td></tr></tfoot>
+      </table>
+    </div></div>`;
+}
+function resumenClientes() {
+  const datos = datosClientes();
+  const f = state.famFiltro;
+  const tot = datos.reduce((a, d) => ({ cots: a.cots + d.cots, sol: a.sol + d.sol, env: a.env + d.env, falt: a.falt + d.falt }), { cots: 0, sol: 0, env: 0, falt: 0 });
+  const clase = v => v < 0 ? 'neg' : '';
+  const filas = datos.map(d => `<tr><td class="l">${esc(d.cliente)}</td><td>${fmt(d.cots)}</td><td>${fmt(d.sol)}</td><td>${fmt(d.env)}</td><td class="${clase(d.falt)}">${fmt(d.falt)}</td></tr>`).join('')
+    || '<tr><td colspan="5" class="l hint">Sin cotizaciones</td></tr>';
+  const familias = tiposProducto();
+  const opciones = `<option value="">Todos los tipos</option>` + familias.map(x => `<option value="${esc(x)}" ${x === f ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  return `
+    <div class="d-flex align-items-center gap-3 flex-wrap mb-2">
+      <h2 class="rt mb-0">Unidades por cliente</h2>
+      ${filtrosVistaHTML()}
+      <select class="form-select form-select-sm" data-act="famFiltro" style="width:auto">${opciones}</select>
+      <button class="btn btn-outline-secondary btn-sm" data-act="exportarClientes">Descargar Excel</button>
+    </div>
+    <div class="card card-body border-0 shadow-sm mb-3"><div class="wrap">
+      <table class="table table-sm table-bordered align-middle mb-0">
+        <thead><tr><th class="l">Cliente</th><th>N° cotizaciones</th><th>Solicitado</th><th>Enviado</th><th>Faltante</th></tr></thead>
+        <tbody>${filas}</tbody>
+        <tfoot><tr><td class="l">Total</td><td>${fmt(tot.cots)}</td><td>${fmt(tot.sol)}</td><td>${fmt(tot.env)}</td><td class="${clase(tot.falt)}">${fmt(tot.falt)}</td></tr></tfoot>
+      </table>
+    </div></div>`;
+}
+// Descargas en Excel de los dos resúmenes, con los filtros activos
+async function exportarMercado() {
+  await cargarLectorExcel();
+  const datos = datosMercado();
+  const tot = datos.reduce((a, d) => ({ cots: a.cots + d.cots, ctn: a.ctn + d.ctn }), { cots: 0, ctn: 0 });
+  const filas = [
+    ['Filtros', filtrosTxt(false)],
+    ['País de destino', 'N° cotizaciones', 'Contenedores'],
+    ...datos.map(d => [d.pais, d.cots, d.ctn]),
+    ['Total', tot.cots, tot.ctn]
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(filas), 'Mercado');
+  const suf = sufijoArchivo(false);
+  XLSX.writeFile(wb, 'Contenedores_por_mercado' + (suf ? '_' + suf : '') + '.xlsx');
+}
+async function exportarClientes() {
+  await cargarLectorExcel();
+  const datos = datosClientes();
+  const tot = datos.reduce((a, d) => ({ cots: a.cots + d.cots, sol: a.sol + d.sol, env: a.env + d.env, falt: a.falt + d.falt }), { cots: 0, sol: 0, env: 0, falt: 0 });
+  const filas = [
+    ['Filtros', filtrosTxt(true)],
+    ['Cliente', 'N° cotizaciones', 'Solicitado', 'Enviado', 'Faltante'],
+    ...datos.map(d => [d.cliente, d.cots, d.sol, d.env, d.falt]),
+    ['Total', tot.cots, tot.sol, tot.env, tot.falt]
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(filas), 'Clientes');
+  const suf = sufijoArchivo(true);
+  XLSX.writeFile(wb, 'Unidades_por_cliente' + (suf ? '_' + suf : '') + '.xlsx');
 }
 
 /* ---------- Mantenedor de productos ---------- */
@@ -1159,6 +1272,8 @@ document.getElementById('main').addEventListener('click', e => {
   if (act === 'vista') { state.vista = b.dataset.v; render(); return; }
   if (act === 'exportarMeses') { exportarMeses(state.vista); return; }
   if (act === 'exportarUds') { exportarUds(); return; }
+  if (act === 'exportarMercado') { exportarMercado(); return; }
+  if (act === 'exportarClientes') { exportarClientes(); return; }
   if (act === 'newCot') {
     const nueva = { id: uid(), nueva: true, numero: '', anio: new Date().getFullYear(), estado: 'Abierta', origen: null, cliente: '', productos: [], rondas: rondasIniciales() };
     state.cotizaciones.push(nueva);
