@@ -744,9 +744,11 @@ const mesTxt = k => { const [y, m] = k.split('-'); return MESES[+m - 1] + ' ' + 
 const etiqCot = c => (c.numero ? 'N° ' + esc(c.numero) : '(sin N°)');
 
 function navHTML(acciones = '') {
-  const ops = [['cot','Cotizaciones'], ['prog','Contenedores programados'], ['real','Contenedores enviados'], ['uds','Unidades por producto'], ['mercado','Contenedores por mercado'], ['gantt','Gantt por proyecto'], ['mant','Mantenedor']];
+  const ops = [['cot','Cotizaciones'], ['prog','Contenedores programados'], ['real','Contenedores enviados'], ['uds','Unidades por producto'], ['mercado','Contenedores por mercado'], ['gantt','Gantt por proyecto']];
+  const mantActivo = ['mant', 'mercmant'].includes(state.vista);
+  const botonMant = `<button class="btn btn-sm ${mantActivo ? 'btn-secondary' : 'btn-link text-secondary text-decoration-none'}" data-act="vista" data-v="mant" title="Mantenedor de mercados y productos">Mantenedor</button>`;
   return `<div class="vistas">${ops.map(([v, t]) =>
-    `<button class="btn btn-sm ${(v === 'mant' ? ['mant', 'mercmant'].includes(state.vista) : state.vista === v) ? 'btn-primary' : 'btn-outline-dark'}" data-act="vista" data-v="${v}">${t}</button>`).join('')}${acciones ? `<div class="ms-auto d-flex gap-2 align-items-center">${acciones}</div>` : ''}</div>`;
+    `<button class="btn btn-sm ${state.vista === v ? 'btn-primary' : 'btn-outline-dark'}" data-act="vista" data-v="${v}">${t}</button>`).join('')}<span class="border-start mx-1" style="height:24px;align-self:center"></span>${botonMant}${acciones ? `<div class="ms-auto d-flex gap-2 align-items-center">${acciones}</div>` : ''}</div>`;
 }
 // Resumen de lo que agregó la carga masiva
 function cargaHTML() {
