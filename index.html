@@ -151,7 +151,7 @@ main.gantt-activa .gantt-vista > .card:last-child > .gantt-wrap{flex:1;min-heigh
 <script>
 /* ---------- Conexión con Google (Apps Script + hojas de Google) ---------- */
 const API = 'https://script.google.com/macros/s/AKfycbw6r0zxG_1CQaxps5fUYpXgAN6GupEvVA4Rj73DVtretPlXS6STjsMK6MkcCDWrEDem/exec';
-const state = { sel: null, vista: 'cot', cotizaciones: [], cargando: false, error: '', maestro: [], mantCambios: {}, mantQ: '', mesSel: null, vAnio: '', vMercado: '', vPais: '', famFiltro: '', eliminadas: new Set(), ganttSel: null, ganttAbierto: false };
+const state = { sel: null, vista: 'cot', cotizaciones: [], cargando: false, error: '', maestro: [], mantCambios: {}, mantQ: '', mesSel: null, vAnio: '', vMercado: '', vPais: '', vMes: '', famFiltro: '', eliminadas: new Set(), ganttSel: null, ganttAbierto: false };
 let clave = localStorage.getItem('programacion_clave') || '';
 
 /* ---------- Utilidades ---------- */
@@ -848,6 +848,13 @@ function opcionesVista() {
     .filter(x => !state.vMercado || mercadoDe(x) === state.vMercado).sort((a, b) => a.localeCompare(b, 'es'));
   return { anios, paises };
 }
+// Meses con rondas dentro de las cotizaciones filtradas; el mes elegido solo vale si existe en la lista
+function mesesVista() {
+  return [...new Set(cotsVista().flatMap(c => c.rondas.map(r => r.fecha.slice(0, 7))))].sort();
+}
+function mesVistaActual() {
+  return state.vMes && mesesVista().includes(state.vMes) ? state.vMes : '';
+}
 // Selectores de año y país de destino (los mismos en todas las vistas de contenedores)
 function filtrosVistaHTML() {
   const { anios, paises } = opcionesVista();
@@ -1012,11 +1019,14 @@ async function exportarUds() {
 // Contenedores por país de destino (usa año y país del filtro)
 function datosMercado() {
   const mapa = {};
+  const mes = mesVistaActual();
   cotsVista().forEach(c => {
+    const rondas = mes ? c.rondas.filter(r => r.fecha.slice(0, 7) === mes) : c.rondas;
+    if (mes && !rondas.length) return;
     const k = (c.pais || '').trim() || 'Sin país';
     const g = mapa[k] = mapa[k] || { pais: k, cots: 0, ctn: 0 };
     g.cots++;
-    g.ctn += c.rondas.reduce((a, r) => a + (r.ctn || 0), 0);
+    g.ctn += rondas.reduce((a, r) => a + (r.ctn || 0), 0);
   });
   return Object.values(mapa).sort((a, b) => b.ctn - a.ctn || a.pais.localeCompare(b.pais, 'es'));
 }
@@ -1033,10 +1043,13 @@ function resumenMercado() {
   const tot = datos.reduce((a, d) => ({ cots: a.cots + d.cots, ctn: a.ctn + d.ctn }), { cots: 0, ctn: 0 });
   const filas = datos.map(d => `<tr><td class="l">${esc(d.pais)}</td><td>${fmt(d.cots)}</td><td><b>${fmt(d.ctn)}</b></td></tr>`).join('')
     || '<tr><td colspan="3" class="l hint">Sin cotizaciones</td></tr>';
+  const mesAct = mesVistaActual();
+  const selMes = `<select class="form-select form-select-sm" data-act="vMes" style="width:auto"><option value="">Todos los meses</option>${mesesVista().map(k => `<option value="${k}" ${k === mesAct ? 'selected' : ''}>${mesTxt(k)}</option>`).join('')}</select>`;
   return `
     <div class="d-flex align-items-center gap-3 flex-wrap mb-2">
       <h2 class="rt mb-0">Contenedores por mercado</h2>
       ${filtrosVistaHTML()}
+      ${selMes}
       <button class="btn btn-outline-secondary btn-sm" data-act="exportarMercado">Descargar Excel</button>
     </div>
     <div class="card card-body border-0 shadow-sm mb-3"><div class="wrap">
@@ -1052,15 +1065,16 @@ async function exportarMercado() {
   await cargarLectorExcel();
   const datos = datosMercado();
   const tot = datos.reduce((a, d) => ({ cots: a.cots + d.cots, ctn: a.ctn + d.ctn }), { cots: 0, ctn: 0 });
+  const mesAct = mesVistaActual();
   const filas = [
-    ['Filtros', filtrosTxt(false)],
+    ['Filtros', filtrosTxt(false) + (mesAct ? ' · Mes: ' + mesTxt(mesAct) : '')],
     ['País de destino', 'N° cotizaciones', 'Contenedores'],
     ...datos.map(d => [d.pais, d.cots, d.ctn]),
     ['Total', tot.cots, tot.ctn]
   ];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(filas), 'Mercado');
-  const suf = sufijoArchivo(false);
+  const suf = [sufijoArchivo(false), mesAct.replace('-', '_')].filter(Boolean).join('_');
   XLSX.writeFile(wb, 'Contenedores_por_mercado' + (suf ? '_' + suf : '') + '.xlsx');
 }
 /* ---------- Mantenedor de mercados ---------- */
@@ -1291,6 +1305,7 @@ document.getElementById('main').addEventListener('change', e => {
   if (t.dataset.act === 'mesSel') { state.mesSel = t.value || null; render(); return; }
   if (t.dataset.act === 'vAnio') { state.vAnio = t.value; render(); return; }
   if (t.dataset.act === 'vPais') { state.vPais = t.value; render(); return; }
+  if (t.dataset.act === 'vMes') { state.vMes = t.value; render(); return; }
   if (t.dataset.act === 'vMercado') { state.vMercado = t.value; state.vPais = ''; render(); return; }
   if (t.dataset.act === 'mercNombre') { mercRenombrar(Number(t.dataset.i), t.value); return; }
   if (t.dataset.act === 'mercAsignar') { if (t.value) mercMover(t.dataset.p, t.value); return; }
