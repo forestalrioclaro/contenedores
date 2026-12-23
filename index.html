@@ -661,12 +661,12 @@ function render() {
   // SALDO y % DESPACHADO bajo las UDS DESPACHADAS (igual que la hoja)
   const saldoFila = `
     <tr class="calc">
-      <td class="l" colspan="${4 + 2 * cg}">SALDO</td>
+      <td class="l" colspan="${3 + 2 * cg}">SALDO</td>
       ${T.map(t => `<td class="${t.saldo < 0 ? 'neg' : ''}">${fmt(t.saldo)}</td>`).join('')}
       <td></td>
     </tr>
     <tr class="calc">
-      <td class="l" colspan="${4 + 2 * cg}">% DESPACHADO</td>
+      <td class="l" colspan="${3 + 2 * cg}">% DESPACHADO</td>
       ${T.map(t => `<td>${pct(t.pct)}</td>`).join('')}
       <td></td>
     </tr>`;
