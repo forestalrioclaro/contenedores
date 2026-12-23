@@ -1061,9 +1061,9 @@ function resumenMercado() {
   const cel = v => v ? fmt(v) : '–';
   const cuerpo = grupos.map(g => {
     const abierto = !state.mercCerrados.has(g.nombre);
-    const cab = `<tr class="table-light" style="cursor:pointer" data-act="mercToggle" data-m="${esc(g.nombre)}" title="${abierto ? 'Cerrar' : 'Abrir'} ${esc(g.nombre)}"><td class="l"><span class="me-2" aria-hidden="true">${abierto ? '▾' : '▸'}</span><b>${esc(g.nombre)}</b></td>${meses.map(m => `<td><b>${cel(g.porMes[m] || 0)}</b></td>`).join('')}<td><b>${fmt(g.ctn)}</b></td></tr>`;
+    const cab = `<tr style="cursor:pointer;background:#CFEFDD" data-act="mercToggle" data-m="${esc(g.nombre)}" title="${abierto ? 'Cerrar' : 'Abrir'} ${esc(g.nombre)}"><td class="l" style="border-left:4px solid #00B255;color:#0A4D2A"><span class="me-2" aria-hidden="true">${abierto ? '▾' : '▸'}</span><b>${esc(g.nombre)}</b></td>${meses.map(m => `<td><b>${cel(g.porMes[m] || 0)}</b></td>`).join('')}<td><b>${fmt(g.ctn)}</b></td></tr>`;
     if (!abierto) return cab;
-    return cab + g.paises.map(f => `<tr><td class="l ps-4">${esc(f.pais)}</td>${meses.map(m => `<td>${cel(f.porMes[m] || 0)}</td>`).join('')}<td>${fmt(f.ctn)}</td></tr>`).join('');
+    return cab + g.paises.map(f => `<tr style="background:#F4F4F5"><td class="l ps-4">${esc(f.pais)}</td>${meses.map(m => `<td>${cel(f.porMes[m] || 0)}</td>`).join('')}<td>${fmt(f.ctn)}</td></tr>`).join('');
   }).join('') || `<tr><td colspan="${meses.length + 2}" class="l hint">Sin rondas</td></tr>`;
   const mesAct = mesVistaActual();
   const selMes = `<select class="form-select form-select-sm" data-act="vMes" style="width:auto"><option value="">Todos los meses</option>${mesesVista().map(k => `<option value="${k}" ${k === mesAct ? 'selected' : ''}>${mesTxt(k)}</option>`).join('')}</select>`;
