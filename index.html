@@ -329,6 +329,10 @@ async function cargaMasiva(file) {
   const existentes = new Set(state.cotizaciones.map(c => String(c.id)));
   const porProy = {};
   items.forEach(i => { const k = String(i['Código Proyecto'] ?? '').trim(); if (k) (porProy[k] = porProy[k] || []).push(i); });
+  const anterioresCand = state.candidatas || [];
+  const candidatas = candidatasDesde(proyectos, porProy);
+  state.candidatas = candidatas;
+  guardarCandidatas(candidatas, anterioresCand);
   const nuevas = [], resumen = { ya: 0, eliminadas: 0, noVendidas: 0, otroAnio: 0, sinItems: 0 };
   proyectos.forEach(r => {
     const id = String(r['Código'] ?? '').trim();
@@ -466,6 +470,9 @@ async function cargarTodo() {
     const sinProgramar = Object.values(porCot).filter(c => !guardado[c.id]);
     sinProgramar.forEach(c => { c.rondas = rondasIniciales(); });
     state.cotizaciones = Object.values(porCot);
+    state.candidatas = Object.keys(guardado).filter(k => k.indexOf('cand_') === 0)
+      .map(k => { try { return JSON.parse(guardado[k]); } catch (e) { return null; } })
+      .filter(x => x && x.candidata).map(x => ({ ...x, id: x.numero }));
     const cerradasAuto = state.cotizaciones.filter(c => autoCerrar(c));
     state.sel = state.cotizaciones.length ? state.cotizaciones[state.cotizaciones.length - 1].id : null;
     state.cargando = false; cargandoVisible(false);
@@ -888,9 +895,75 @@ function ganttHTML() {
   return `<div class="gantt-vista"><h2 class="rt">Gantt por proyecto</h2>${filtro}${tabla}</div>`;
 }
 // Vista de planificación previa: crear desde una cotización del sistema o a mano
+// ---- Cotizaciones para planificar (vienen del Excel, no vendidas) ----
+const ESTADOS_PLANIFICABLES = ['emitida', 'generada', 'recotizada', ''];   // '' = Vacío en el Excel
+const baseCot = n => String(n || '').trim().split('-')[0];
+const sufijoCot = n => { const p = String(n || '').trim().split('-'); return p.length > 1 && /^\d+$/.test(p[1]) ? Number(p[1]) : 0; };
+function anioDeExcel(v) {
+  if (v instanceof Date) return v.getFullYear();
+  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000)).getUTCFullYear();
+  const m = /(\d{4})\s*$/.exec(String(v || '')); return m ? Number(m[1]) : null;
+}
+function productosDeItems(its) {
+  const productos = [];
+  its.forEach(i => {
+    const prod = String(i['Producto'] ?? '').trim(), dim = String(i['Dimensión'] ?? '').trim();
+    const largo = aNumero(i['Largo']);
+    const pid = ('p_' + prod + '_' + dim + '_' + largo).replace(/[^A-Za-z0-9]/g, '_');
+    let p = productos.find(x => x.id === pid);
+    if (!p) {
+      const m = state.maestro.find(x => x.PRODUCTO === prod && String(x.DIAMETRO || '').trim() === dim && aNumero(x.LARGO) === largo);
+      p = { id: pid, nombre: dim, largo, familia: prod.split('_')[0].toUpperCase(),
+        palosRuma: m ? aNumero(m['CANTIDAD POR BANCO']) : 0, rumasDef: m ? aNumero(m['BANCOS POR CONTENEDOR']) : 0, pedido: 0 };
+      productos.push(p);
+    }
+    p.pedido += aNumero(i['Cantidad']);
+  });
+  return productos;
+}
+// Por cada N° base se toma solo la versión con el sufijo más alto (-1, -2…); sin sufijo cuenta como 0
+function candidatasDesde(proyectos, porProy) {
+  const versiones = {};
+  proyectos.forEach(r => {
+    const id = String(r['Código'] ?? '').trim();
+    if (!id) return;
+    const b = baseCot(id), suf = sufijoCot(id);
+    if (!versiones[b] || suf > versiones[b].suf) versiones[b] = { suf, id, r };
+  });
+  const lista = [];
+  Object.values(versiones).forEach(({ id, r }) => {
+    const estadoCot = String(r['Estado Cotización'] ?? '').trim();
+    if (!ESTADOS_PLANIFICABLES.includes(estadoCot.toLowerCase())) return;
+    const anio = anioDeExcel(r['Fecha'] || r['Fecha Vendida']);
+    if (!anio || anio < 2026) return;
+    lista.push({ id, numero: id, anio, cliente: String(r['Cliente'] ?? '').trim(), pais: String(r['País Destino'] ?? '').trim(),
+      estadoCot: estadoCot || 'Vacío', productos: productosDeItems(porProy[id] || []) });
+  });
+  return lista;
+}
+// Candidatas que se pueden planificar: no están en el menú (ni en otra versión) y no tienen ya una planificación
+function candidatasDisponibles() {
+  const enMenu = new Set(state.cotizaciones.filter(c => !c.plan).map(c => baseCot(c.numero)));
+  const conPlan = new Set(state.cotizaciones.filter(c => c.plan && c.planRef).map(c => String(c.planRef)));
+  return (state.candidatas || []).filter(x => !enMenu.has(baseCot(x.numero)) && !conPlan.has(String(x.id)));
+}
+// Cada candidata se guarda en la hoja como 'cand_<N°>'; las que dejan de serlo quedan con candidata:false
+function guardarCandidatas(nuevas, anteriores) {
+  const idsNuevas = new Set(nuevas.map(c => c.numero));
+  const escrituras = nuevas.map(c => ({ c, activa: true }))
+    .concat(anteriores.filter(c => !idsNuevas.has(c.numero)).map(c => ({ c, activa: false })));
+  return Promise.all(escrituras.map(({ c, activa }) => fetch(API, {
+    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ clave, accion: 'guardar', id: 'cand_' + c.numero, estado: JSON.stringify({
+      candidata: activa, numero: c.numero, anio: c.anio, cliente: c.cliente, pais: c.pais, estadoCot: c.estadoCot,
+      productos: activa ? c.productos : [] }) })
+  }).then(r => r.json()).then(j => { if (!j.ok) throw new Error('rechazado'); })))
+    .catch(() => setGuardado('No se pudieron guardar las cotizaciones para planificar'));
+}
+
 function planVacioHTML() {
-  const refs = state.cotizaciones.filter(c => !c.plan).sort((a, b) => (Number(b.anio) || 0) - (Number(a.anio) || 0) || String(b.numero || '').localeCompare(String(a.numero || ''), undefined, { numeric: true }));
-  const opciones = refs.map(c => `<option value="${esc(c.id)}">N° ${esc(c.numero) || '(sin N°)'} · ${esc(c.cliente) || '(sin cliente)'} · ${esc(c.anio)}</option>`).join('');
+  const refs = candidatasDisponibles().sort((a, b) => (Number(b.anio) || 0) - (Number(a.anio) || 0) || String(b.numero || '').localeCompare(String(a.numero || ''), undefined, { numeric: true }));
+  const opciones = refs.map(c => `<option value="${esc(c.id)}">N° ${esc(c.numero)} · ${esc(c.cliente) || '(sin cliente)'} · ${esc(c.estadoCot)}</option>`).join('');
   return `
     <h2 class="rt">Planificación previa</h2>
     <p class="hint mb-3">Plan de despacho que se envía al cliente antes de confirmar la venta. Si el cliente acepta, la planificación pasa a ser un pedido.</p>
@@ -1546,7 +1619,7 @@ document.getElementById('main').addEventListener('click', e => {
   if (act === 'exportarMercado') { exportarMercado(); return; }
   if (act === 'crearPlan') {
     const ref = document.getElementById('planRef').value;
-    const base = ref ? state.cotizaciones.find(x => x.id === ref) : null;
+    const base = ref ? candidatasDisponibles().find(x => String(x.id) === String(ref)) : null;
     const plan = { id: uid(), nueva: true, plan: true, planRef: base ? base.id : null, numero: base ? base.numero : '',
       anio: base ? base.anio : new Date().getFullYear(), estado: 'Abierta', origen: null,
       cliente: base ? base.cliente : '', pais: base ? base.pais : '',
