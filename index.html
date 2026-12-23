@@ -45,6 +45,7 @@ main{flex:1;overflow:auto;padding:20px 24px;min-width:0}
 .estado{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .chip{display:inline-block;padding:3px 10px;border-radius:12px;background:#00B255;color:#000;font-weight:700;font-size:12px}
 .chip.cerr{background:#e5e5e5}
+.chip.plan{background:#E6ECF4;color:#2A3B52}
 .hint,.leyenda{color:var(--ink2);font-size:12px}
 .leyenda{margin-top:6px}
 .sub2{font-weight:400;font-size:11px;color:var(--ink2)}
@@ -485,7 +486,7 @@ window.addEventListener('beforeunload', e => { if (pendientes > 0) { e.preventDe
 function guardarCot(c, intento = 0) {
   if (!c || !clave) return;
   const estado = JSON.stringify({
-    nueva: !!c.nueva, eliminada: !!c.eliminada, numero: c.numero, anio: c.anio, cliente: c.cliente, pais: c.pais || '',
+    nueva: !!c.nueva, eliminada: !!c.eliminada, plan: !!c.plan, planRef: c.planRef || null, numero: c.numero, anio: c.anio, cliente: c.cliente, pais: c.pais || '',
     estado: c.estado, cierre: c.cierre || null, reabierta: !!c.reabierta, rondas: c.rondas, productos: c.productos
   });
   pendientes++;
@@ -590,7 +591,7 @@ function renderLista() {
   const paisF = selPais.value;
   // Orden: año más nuevo primero y, dentro del año, N° más alto primero
   const items = state.cotizaciones
-    .filter(c => estadoOk(c) && (!anioF || String(c.anio || '') === anioF) && (!paisF || (c.pais || '').trim() === paisF) && (!mercF || mercadoDe(c.pais) === mercF) && (String(c.numero || '') + ' ' + (c.anio || '') + ' ' + c.cliente).toLowerCase().includes(q))
+    .filter(c => (state.vista === 'plan' ? c.plan : !c.plan) && estadoOk(c) && (!anioF || String(c.anio || '') === anioF) && (!paisF || (c.pais || '').trim() === paisF) && (!mercF || mercadoDe(c.pais) === mercF) && (String(c.numero || '') + ' ' + (c.anio || '') + ' ' + c.cliente).toLowerCase().includes(q))
     .sort((a, b) => (Number(b.anio) || 0) - (Number(a.anio) || 0) || String(b.numero || '').localeCompare(String(a.numero || ''), undefined, { numeric: true }));
   document.getElementById('lista').innerHTML = items.map(c => `
     <div class="list-group-item list-group-item-action cot ${c.id === state.sel ? 'sel' : ''}" data-act="selCot" data-id="${c.id}">
@@ -601,7 +602,7 @@ function renderLista() {
 
 /* ---------- Render: hoja ---------- */
 // Vistas en la URL: #cotizaciones, #contenedoresprogramados, etc.
-const HASH_VISTA = { cotizaciones: 'cot', contenedoresprogramados: 'prog', contenedoresenviados: 'real', unidadesporproducto: 'uds', contenedorespormercado: 'mercado', mantenedormercados: 'mercmant', gantt: 'gantt', mantenedor: 'mant' };
+const HASH_VISTA = { planificacion: 'plan', cotizaciones: 'cot', contenedoresprogramados: 'prog', contenedoresenviados: 'real', unidadesporproducto: 'uds', contenedorespormercado: 'mercado', mantenedormercados: 'mercmant', gantt: 'gantt', mantenedor: 'mant' };
 const VISTA_HASH = Object.fromEntries(Object.entries(HASH_VISTA).map(([h, v]) => [v, h]));
 function vistaDesdeHash() { return HASH_VISTA[decodeURIComponent(location.hash.slice(1)).toLowerCase()] || null; }
 function render() {
@@ -611,7 +612,8 @@ function render() {
   renderLista();
   document.getElementById('main').classList.toggle('gantt-activa', state.vista === 'gantt');
   if (state.vista === 'mant') { renderMant(); return; }
-  if (state.vista !== 'cot') { document.getElementById('main').innerHTML = navHTML() + resumenHTML(); return; }
+  if (state.vista === 'plan' && !(cot() && cot().plan)) { document.getElementById('main').innerHTML = navHTML() + planVacioHTML(); return; }
+  if (state.vista !== 'cot' && state.vista !== 'plan') { document.getElementById('main').innerHTML = navHTML() + resumenHTML(); return; }
   const c = cot();
   const m = document.getElementById('main');
   if (!c) { m.innerHTML = navHTML() + '<p class="hint">Selecciona una cotización o crea una nueva.</p>'; return; }
@@ -702,7 +704,9 @@ function render() {
   const cer = c.estado === 'Cerrada';
   const saldoTot = saldoTotal(c);
   const trash = `<button class="btn btn-outline-danger btn-sm" data-act="eliminar" title="Eliminar cotización" aria-label="Eliminar cotización"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.2a1 1 0 0 0 1 .8h4.6a1 1 0 0 0 1-.8L12 4"/><path d="M6.5 7v4.5M9.5 7v4.5"/></svg></button>`;
-  const accion = cer
+  const accion = c.plan
+    ? `<button class="btn btn-primary btn-sm" data-act="planPdf">Descargar PDF</button>`
+    : cer
     ? `<button class="btn btn-outline-dark btn-sm" data-act="reabrir">Reabrir</button>`
     : `<button class="btn btn-primary btn-sm" data-act="cerrar">Cerrar pedido o orden</button>`;
 
@@ -712,7 +716,9 @@ function render() {
   const pctD = pedTot ? Math.round(despTot / pedTot * 100) : 0;
   const CIRC = 2 * Math.PI * 42;
   const colAnillo = '#6B6C6F'; // gris neutro para el arco, sea cual sea el avance
-  const estadoPedido = cer
+  const estadoPedido = c.plan
+    ? `<span class="chip plan">Planificación</span><div class="hint mt-1">Pendiente de confirmación del cliente</div>`
+    : cer
     ? `<span class="chip cerr">Pedido cerrado</span><div class="hint mt-1">Cerrado el ${c.cierre ? c.cierre.fecha : ''} · saldo al cierre ${fmt(c.cierre ? c.cierre.saldo : 0)} uds</div>`
     : `<span class="chip">Pedido abierto</span><div class="hint mt-1">Saldo por despachar ${fmt(saldoTot)} uds</div>`;
   const anillo = `<div class="anillo-box"><div class="anillo" title="Despachado ${fmt(despTot)} de ${fmt(pedTot)} uds">
@@ -771,7 +777,7 @@ const mesTxt = k => { const [y, m] = k.split('-'); return MESES[+m - 1] + ' ' + 
 const etiqCot = c => (c.numero ? 'N° ' + esc(c.numero) : '(sin N°)');
 
 function navHTML(acciones = '') {
-  const ops = [['cot','Cotizaciones'], ['prog','Contenedores programados'], ['real','Contenedores enviados'], ['uds','Unidades por producto'], ['mercado','Contenedores por mercado'], ['gantt','Gantt por proyecto']];
+  const ops = [['cot','Cotizaciones'], ['plan','Planificación previa'], ['prog','Contenedores programados'], ['real','Contenedores enviados'], ['uds','Unidades por producto'], ['mercado','Contenedores por mercado'], ['gantt','Gantt por proyecto']];
   const mantActivo = ['mant', 'mercmant'].includes(state.vista);
   const botonMant = `<button class="btn btn-sm ${mantActivo ? 'btn-secondary' : 'btn-link text-secondary text-decoration-none'}" data-act="vista" data-v="mant" title="Mantenedor de mercados y productos">Mantenedor</button>`;
   return `<div class="vistas">${ops.map(([v, t]) =>
@@ -866,6 +872,70 @@ function ganttHTML() {
     : `<div class="card card-body border-0 shadow-sm mb-3 hint">Sin planificación para los proyectos seleccionados.</div>`;
   return `<div class="gantt-vista"><h2 class="rt">Gantt por proyecto</h2>${filtro}${tabla}</div>`;
 }
+// Vista de planificación previa: crear desde una cotización del sistema o a mano
+function planVacioHTML() {
+  const refs = state.cotizaciones.filter(c => !c.plan).sort((a, b) => (Number(b.anio) || 0) - (Number(a.anio) || 0) || String(b.numero || '').localeCompare(String(a.numero || ''), undefined, { numeric: true }));
+  const opciones = refs.map(c => `<option value="${esc(c.id)}">N° ${esc(c.numero) || '(sin N°)'} · ${esc(c.cliente) || '(sin cliente)'} · ${esc(c.anio)}</option>`).join('');
+  return `
+    <h2 class="rt">Planificación previa</h2>
+    <p class="hint mb-3">Plan de despacho que se envía al cliente antes de confirmar la venta. Si el cliente acepta, la planificación pasa a ser un pedido.</p>
+    <div class="card card-body border-0 shadow-sm" style="max-width:560px">
+      <h3>Nueva planificación</h3>
+      <label class="d-block mb-1" for="planRef">¿La cotización está en el sistema?</label>
+      <select id="planRef" class="form-select form-select-sm mb-3"><option value="">No, ingresar a mano</option>${opciones}</select>
+      <button class="btn btn-primary btn-sm" data-act="crearPlan">Crear planificación</button>
+    </div>`;
+}
+// PDF de la planificación: se abre en una ventana de impresión (Guardar como PDF)
+function generarPlanPDF(c) {
+  const P = c.productos;
+  const dmy = f => f ? f.slice(8) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4) : '';
+  const hoyTxt = dmy(hoy());
+  const totProd = P.map(p => c.rondas.reduce((a, r) => a + progRonda(r, p), 0));
+  const totCtn = c.rondas.reduce((a, r) => a + (r.ctn || 0), 0);
+  const filasR = c.rondas.map(r => `<tr><td class="l">${dmy(r.fecha)}</td><td>${esc(semanaISO(r.fecha))}</td><td>${fmt(r.ctn || 0)}</td>${P.map(p => `<td>${fmt(progRonda(r, p))}</td>`).join('')}<td><b>${fmt(P.reduce((a, p) => a + progRonda(r, p), 0))}</b></td></tr>`).join('')
+    || `<tr><td class="l" colspan="${P.length + 5}">Sin rondas</td></tr>`;
+  const filasP = P.map(p => `<tr><td class="l">${esc(p.familia || '')}</td><td class="l">${esc(p.nombre)}</td><td>${coma(p.largo)}</td><td>${fmt(p.pedido)}</td></tr>`).join('')
+    || '<tr><td class="l" colspan="4">Sin productos</td></tr>';
+  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Planificación ${esc(c.numero) || 'sin N°'} · ${esc(c.cliente)}</title>
+  <style>
+    body{font-family:Lato,Arial,sans-serif;color:#222;margin:28px;font-size:12px}
+    .cab{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #00B255;padding-bottom:8px;margin-bottom:14px}
+    h1{font-size:20px;margin:0;color:#0A4D2A}
+    .emp{font-size:12px;color:#666;font-weight:700}
+    .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 20px;margin-bottom:16px}
+    .meta span{display:block;font-size:10px;color:#666;text-transform:uppercase}
+    .meta b{font-size:13px}
+    h2{font-size:12px;margin:14px 0 6px;text-transform:uppercase;color:#333}
+    table{width:100%;border-collapse:collapse;margin-bottom:14px}
+    th,td{border:1px solid #cfd4d1;padding:5px 6px;text-align:right}
+    th{background:#EEF7F1;text-align:center;font-size:11px}
+    td.l,th.l{text-align:left}
+    tfoot td{font-weight:700;background:#F5F6F6}
+    @media print{body{margin:12mm}}
+  </style></head><body>
+    <div class="cab"><div><h1>Planificación de despacho</h1></div><div class="emp">Forestal Río Claro</div></div>
+    <div class="meta">
+      <div><span>N° cotización</span><b>${esc(c.numero) || '—'}</b></div>
+      <div><span>Año</span><b>${esc(c.anio)}</b></div>
+      <div><span>Fecha de emisión</span><b>${hoyTxt}</b></div>
+      <div><span>Cliente</span><b>${esc(c.cliente) || '—'}</b></div>
+      <div><span>País de destino</span><b>${esc(c.pais) || '—'}</b></div>
+      <div><span>Estado</span><b>Pendiente de confirmación</b></div>
+    </div>
+    <h2>Rondas de despacho</h2>
+    <table><thead><tr><th class="l">Fecha</th><th>N° semana</th><th>Contenedores</th>${P.map(p => `<th>${esc(p.familia || '')} ${esc(p.nombre)} x ${coma(p.largo)} mts</th>`).join('')}<th>Total uds</th></tr></thead>
+      <tbody>${filasR}</tbody>
+      <tfoot><tr><td class="l" colspan="2">Total</td><td>${fmt(totCtn)}</td>${totProd.map(v => `<td>${fmt(v)}</td>`).join('')}<td>${fmt(totProd.reduce((a, b) => a + b, 0))}</td></tr></tfoot>
+    </table>
+    <h2>Productos</h2>
+    <table><thead><tr><th class="l">Producto</th><th class="l">Artículo</th><th>Largo (mts)</th><th>Uds pedidas</th></tr></thead><tbody>${filasP}</tbody></table>
+  </body></html>`;
+  const w = window.open('', '_blank');
+  if (!w) { alert('El navegador bloqueó la ventana del PDF. Permite las ventanas emergentes de esta página.'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 300);
+}
 function resumenHTML() {
   if (state.vista === 'carga') return cargaHTML();
   if (state.vista === 'gantt') return ganttHTML();
@@ -876,7 +946,7 @@ function resumenHTML() {
 // Vistas 1 y 2: meses (filas) × proyectos (columnas)
 // Filtros de las vistas de contenedores: año y país de destino
 function cotsVista() {
-  return state.cotizaciones.filter(c => (!state.vAnio || String(c.anio || '') === state.vAnio) && (!state.vMercado || mercadoDe(c.pais) === state.vMercado) && (!state.vPais || (c.pais || '').trim() === state.vPais));
+  return state.cotizaciones.filter(c => !c.plan && (!state.vAnio || String(c.anio || '') === state.vAnio) && (!state.vMercado || mercadoDe(c.pais) === state.vMercado) && (!state.vPais || (c.pais || '').trim() === state.vPais));
 }
 function opcionesVista() {
   const anios = [...new Set(state.cotizaciones.map(c => String(c.anio || '')).filter(Boolean))].sort((a, b) => b - a);
@@ -1353,7 +1423,7 @@ document.getElementById('main').addEventListener('keydown', e => {
 
 document.getElementById('lista').addEventListener('click', e => {
   const el = e.target.closest('[data-act="selCot"]');
-  if (el) { state.sel = el.dataset.id; state.vista = 'cot'; render(); }
+  if (el) { state.sel = el.dataset.id; state.vista = state.vista === 'plan' ? 'plan' : 'cot'; render(); }
 });
 
 document.getElementById('main').addEventListener('input', e => {
@@ -1436,6 +1506,19 @@ document.getElementById('main').addEventListener('click', e => {
   if (act === 'mercAgregar') { mercAgregar(); return; }
   if (act === 'mercGuardar') { mercGuardar(); return; }
   if (act === 'exportarMercado') { exportarMercado(); return; }
+  if (act === 'crearPlan') {
+    const ref = document.getElementById('planRef').value;
+    const base = ref ? state.cotizaciones.find(x => x.id === ref) : null;
+    const plan = { id: uid(), nueva: true, plan: true, planRef: base ? base.id : null, numero: base ? base.numero : '',
+      anio: base ? base.anio : new Date().getFullYear(), estado: 'Abierta', origen: null,
+      cliente: base ? base.cliente : '', pais: base ? base.pais : '',
+      productos: base ? JSON.parse(JSON.stringify(base.productos)) : [], rondas: rondasIniciales() };
+    state.cotizaciones.push(plan);
+    state.sel = plan.id;
+    state.vista = 'plan';
+    guardarCot(plan);
+    render(); return;
+  }
   if (act === 'newCot') {
     const nueva = { id: uid(), nueva: true, numero: '', anio: new Date().getFullYear(), estado: 'Abierta', origen: null, cliente: '', productos: [], rondas: rondasIniciales() };
     state.cotizaciones.push(nueva);
@@ -1447,6 +1530,7 @@ document.getElementById('main').addEventListener('click', e => {
   const c = cot();
   if (!c) return;
 
+  if (act === 'planPdf') { generarPlanPDF(c); return; }
   if (act === 'eliminar') {
     if (!confirm('¿Eliminar la cotización N° ' + (c.numero || '(sin N°)') + ' · ' + (c.cliente || '') + '? Deja de aparecer en la lista; sus datos quedan guardados en la hoja.')) return;
     c.eliminada = true;
