@@ -599,7 +599,8 @@ function renderLista() {
   // Orden: año más nuevo primero y, dentro del año, N° más alto primero
   const items = state.cotizaciones
     .filter(c => (state.vista === 'plan' ? c.plan : !c.plan) && estadoOk(c) && (!anioF || String(c.anio || '') === anioF) && (!paisF || (c.pais || '').trim() === paisF) && (!mercF || mercadoDe(c.pais) === mercF) && (String(c.numero || '') + ' ' + (c.anio || '') + ' ' + c.cliente).toLowerCase().includes(q))
-    .sort((a, b) => (Number(b.anio) || 0) - (Number(a.anio) || 0) || String(b.numero || '').localeCompare(String(a.numero || ''), undefined, { numeric: true }));
+    // Sin N° (cotización nueva o planificación en blanco) van primero, las más recientes arriba; luego año y N° de mayor a menor
+    .sort((a, b) => (!!a.numero) - (!!b.numero) || (!a.numero ? state.cotizaciones.indexOf(b) - state.cotizaciones.indexOf(a) : (Number(b.anio) || 0) - (Number(a.anio) || 0) || String(b.numero || '').localeCompare(String(a.numero || ''), undefined, { numeric: true })));
   document.getElementById('lista').innerHTML = items.map(c => `
     <div class="list-group-item list-group-item-action cot ${c.id === state.sel ? 'sel' : ''}" data-act="selCot" data-id="${c.id}">
       <div class="cod">${c.numero ? 'N° ' + esc(c.numero) : '(sin N°)'}${c.anio ? ' · ' + esc(c.anio) : ''}${c.estado === 'Cerrada' ? ' · <em>Cerrada</em>' : ''}</div>
