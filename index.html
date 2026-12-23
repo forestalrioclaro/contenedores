@@ -216,22 +216,29 @@ function llamar(accion) {
 }
 
 // País de destino importado del listado de exportación (solo para cotizaciones sin país guardado)
-// Mercados: agrupan los países de destino. Centro América = resto de América (sin México ni Perú); lo que no esté en ninguna lista va a Otros
-const MERCADOS = [['mexico', 'México'], ['peru', 'Perú'], ['africa', 'África'], ['centro', 'Centro América'], ['europa', 'Europa'], ['otros', 'Otros']];
-const NOMBRE_MERCADO = Object.fromEntries(MERCADOS);
-const PAISES_AFRICA = ['mauritius', 'mauricio', 'ghana', 'nigeria', 'sudafrica', 'south africa', 'kenia', 'kenya', 'egipto', 'egypt', 'marruecos', 'morocco', 'tunez', 'tunisia', 'argelia', 'algeria', 'senegal', 'costa de marfil', 'ivory coast', 'angola', 'etiopia', 'ethiopia', 'tanzania', 'camerun', 'cameroon', 'mozambique', 'mozambico', 'namibia', 'botsuana', 'botswana', 'zambia', 'zimbabue', 'zimbabwe', 'libia', 'libya', 'mali', 'togo', 'benin', 'gabon'];
-const PAISES_EUROPA = ['italia', 'italy', 'espana', 'spain', 'francia', 'france', 'alemania', 'germany', 'portugal', 'reino unido', 'united kingdom', 'uk', 'paises bajos', 'netherlands', 'belgica', 'belgium', 'grecia', 'greece', 'turquia', 'turkey', 'polonia', 'poland', 'suiza', 'switzerland', 'austria', 'irlanda', 'ireland', 'suecia', 'sweden', 'noruega', 'norway', 'dinamarca', 'denmark', 'finlandia', 'finland', 'rumania', 'romania', 'bulgaria', 'croacia', 'croatia', 'hungria', 'hungary', 'republica checa', 'czech republic', 'eslovenia', 'slovenia', 'eslovaquia', 'slovakia', 'rusia', 'russia', 'ucrania', 'ukraine', 'malta', 'chipre', 'cyprus', 'islandia', 'iceland', 'estonia', 'letonia', 'latvia', 'lituania', 'lithuania', 'luxemburgo', 'luxembourg', 'serbia', 'albania', 'montenegro', 'bosnia'];
-const PAISES_AMERICA = ['guatemala', 'honduras', 'costa rica', 'el salvador', 'nicaragua', 'panama', 'belice', 'belize', 'estados unidos', 'united states', 'usa', 'canada', 'cuba', 'republica dominicana', 'dominican republic', 'jamaica', 'puerto rico', 'haiti', 'colombia', 'ecuador', 'venezuela', 'brasil', 'brazil', 'argentina', 'chile', 'bolivia', 'paraguay', 'uruguay', 'guyana', 'surinam', 'trinidad y tobago', 'trinidad and tobago', 'bahamas'];
+// Mercados: agrupan los países de destino. Se editan en "Mercados" y se guardan en la hoja "Mercados".
+// Los países que no estén en ningún mercado van a "Otros".
+const MERCADOS_DEFECTO = [
+  { nombre: 'México', paises: ['Mexico'] },
+  { nombre: 'Perú', paises: ['Peru'] },
+  { nombre: 'África', paises: ['Mauritius', 'Ghana', 'Nigeria', 'Sudáfrica', 'Kenia', 'Egipto', 'Marruecos', 'Túnez', 'Argelia', 'Senegal', 'Costa de Marfil', 'Angola', 'Etiopía', 'Tanzania', 'Camerún', 'Mozambique', 'Namibia', 'Botsuana', 'Zambia', 'Zimbabue', 'Libia', 'Mali', 'Togo', 'Benín', 'Gabón'] },
+  { nombre: 'Centro América', paises: ['Guatemala', 'Honduras', 'Costa Rica', 'El Salvador', 'Nicaragua', 'Panamá', 'Belice', 'United States', 'Canadá', 'Cuba', 'República Dominicana', 'Jamaica', 'Puerto Rico', 'Haití', 'Colombia', 'Ecuador', 'Venezuela', 'Brasil', 'Argentina', 'Chile', 'Bolivia', 'Paraguay', 'Uruguay', 'Guyana', 'Surinam', 'Trinidad y Tobago', 'Bahamas'] },
+  { nombre: 'Europa', paises: ['Italy', 'España', 'Francia', 'Alemania', 'Portugal', 'Reino Unido', 'Países Bajos', 'Bélgica', 'Grecia', 'Turquía', 'Polonia', 'Suiza', 'Austria', 'Irlanda', 'Suecia', 'Noruega', 'Dinamarca', 'Finlandia', 'Rumania', 'Bulgaria', 'Croacia', 'Hungría', 'República Checa', 'Eslovenia', 'Eslovaquia', 'Rusia', 'Ucrania', 'Malta', 'Chipre', 'Islandia', 'Estonia', 'Letonia', 'Lituania', 'Luxemburgo', 'Serbia', 'Albania', 'Montenegro', 'Bosnia'] }
+];
 const sinTildes = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
-function mercadoDe(pais) {
-  const n = sinTildes(pais);
-  if (n === 'mexico') return 'mexico';
-  if (n === 'peru') return 'peru';
-  if (PAISES_AFRICA.includes(n)) return 'africa';
-  if (PAISES_AMERICA.includes(n)) return 'centro';
-  if (PAISES_EUROPA.includes(n)) return 'europa';
-  return 'otros';
+let mercados = [];      // [{nombre, paises: []}]
+let mapaMercado = {};   // país sin tildes -> nombre del mercado
+function setMercados(lista) {
+  mercados = lista.map(m => ({ nombre: String(m.nombre || '').trim(), paises: [...(m.paises || [])] })).filter(m => m.nombre);
+  mapaMercado = {};
+  mercados.forEach(m => m.paises.forEach(p => { mapaMercado[sinTildes(p)] = m.nombre; }));
 }
+function mercadoDe(pais) { return mapaMercado[sinTildes(pais)] || 'Otros'; }
+// Mercados que tienen cotizaciones (en el orden del mantenedor; "Otros" al final)
+function mercadosUsadosList() {
+  return [...mercados.map(m => m.nombre), 'Otros'].filter(n => state.cotizaciones.some(c => mercadoDe(c.pais) === n));
+}
+setMercados(MERCADOS_DEFECTO);
 const PAIS_IMPORTADO = {"20990":"Peru","21017":"Honduras","21015":"Guatemala","21110-3":"Guatemala","21064":"Mauritius","21026":"Guatemala","21111-2":"Peru","21106-3":"Peru","21142-1":"Guatemala","20938":"Mexico","21016":"Guatemala","20959-1":"Guatemala","20965-6":"Peru","20957-1":"Guatemala","21194":"Peru","21059-2":"Peru","21089":"Costa Rica","21096":"Peru","20999":"United States","21068-1":"Peru","21145":"Italy","20968-1":"United States","20993-4":"Peru","20988":"Peru","21041":"Italy","20942-1":"Peru","20978":"United States","20984":"Italy","21100":"Peru","21022":"Italy","21057":"Guatemala","20951-1":"Guatemala","21086":"Italy","21039":"Guatemala","21011-1":"Guatemala","21065":"Mexico","20956-2":"Peru","21044-1":"Guatemala","20950-6":"Peru","21006-2":"Peru","21040-1":"Guatemala","21088":"Italy","21053-1":"Italy","21159":"Italy","21191":"Mexico","21000-1":"Guatemala","21112":"Mexico","21136":"Italy","21042":"Peru","21189-1":"Costa Rica","21081-3":"Costa Rica","21166-3":"Peru","20946-1":"Peru","20998":"Ghana","21069-1":"Costa Rica","21074-1":"Italy","21078-2":"Mexico","21141-2":"Guatemala","20986-2":"Peru","20983":"Guatemala","21047-2":"Guatemala","21131-2":"Guatemala","21061-2":"Ghana","21113":"Guatemala","21087":"Mexico","21178-2":"Peru","20996-3":"Peru","21035-1":"Peru","21158":"Italy","21109-6":"Mauritius","20935":"Mexico"};
 // Diálogo propio de la app (reemplaza el del navegador). Devuelve true si se acepta
 function dialogo({ titulo, texto, aceptar, cancelar }) {
@@ -336,14 +343,15 @@ document.getElementById('archivoCarga').addEventListener('change', e => { cargaM
 function cargandoVisible(v) { const el = document.getElementById('cargandoOverlay'); if (el) el.classList.toggle('show', v); }
 async function cargarTodo() {
   state.cargando = true; state.error = ''; cargandoVisible(true); render();
-  let prod, cots, plan;
+  let prod, cots, plan, mer;
   try {
-    [prod, cots, plan] = await Promise.all([llamar('productos'), llamar('cotizaciones'), llamar('cargar')]);
+    [prod, cots, plan, mer] = await Promise.all([llamar('productos'), llamar('cotizaciones'), llamar('cargar'), llamar('mercados').catch(() => null)]);
   } catch (err) {
     state.cargando = false; cargandoVisible(false);
     pantallaConexion(err.message);
     return;
   }
+  setMercados(mer && mer.ok && Array.isArray(mer.datos) ? mer.datos : MERCADOS_DEFECTO);
   try {
     if (!cots.ok) {
       clave = ''; localStorage.removeItem('programacion_clave');
@@ -541,9 +549,9 @@ function renderLista() {
   // País de destino: lista de los países cargados, en orden alfabético
   const selMerc = document.getElementById('filtroMercado');
   const mercPrevio = selMerc.value;
-  const mercadosUsados = MERCADOS.filter(([k]) => state.cotizaciones.some(c => mercadoDe(c.pais) === k));
-  selMerc.innerHTML = '<option value="">Todos los mercados</option>' + mercadosUsados.map(([k, t]) => `<option value="${k}">${t}</option>`).join('');
-  selMerc.value = mercadosUsados.some(([k]) => k === mercPrevio) ? mercPrevio : '';
+  const mercadosUsados = mercadosUsadosList();
+  selMerc.innerHTML = '<option value="">Todos los mercados</option>' + mercadosUsados.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  selMerc.value = mercadosUsados.includes(mercPrevio) ? mercPrevio : '';
   const mercF = selMerc.value;
   const selPais = document.getElementById('filtroPais');
   const paises = [...new Set(state.cotizaciones.map(c => (c.pais || '').trim()).filter(Boolean))]
@@ -565,7 +573,7 @@ function renderLista() {
 
 /* ---------- Render: hoja ---------- */
 // Vistas en la URL: #cotizaciones, #contenedoresprogramados, etc.
-const HASH_VISTA = { cotizaciones: 'cot', contenedoresprogramados: 'prog', contenedoresenviados: 'real', unidadesporproducto: 'uds', contenedorespormercado: 'mercado', gantt: 'gantt', mantenedor: 'mant' };
+const HASH_VISTA = { cotizaciones: 'cot', contenedoresprogramados: 'prog', contenedoresenviados: 'real', unidadesporproducto: 'uds', contenedorespormercado: 'mercado', mantenedormercados: 'mercmant', gantt: 'gantt', mantenedor: 'mant' };
 const VISTA_HASH = Object.fromEntries(Object.entries(HASH_VISTA).map(([h, v]) => [v, h]));
 function vistaDesdeHash() { return HASH_VISTA[decodeURIComponent(location.hash.slice(1)).toLowerCase()] || null; }
 function render() {
@@ -736,7 +744,7 @@ const mesTxt = k => { const [y, m] = k.split('-'); return MESES[+m - 1] + ' ' + 
 const etiqCot = c => (c.numero ? 'N° ' + esc(c.numero) : '(sin N°)');
 
 function navHTML(acciones = '') {
-  const ops = [['cot','Cotizaciones'], ['prog','Contenedores programados'], ['real','Contenedores enviados'], ['uds','Unidades por producto'], ['mercado','Contenedores por mercado'], ['gantt','Gantt por proyecto'], ['mant','Mantenedor de productos']];
+  const ops = [['cot','Cotizaciones'], ['prog','Contenedores programados'], ['real','Contenedores enviados'], ['uds','Unidades por producto'], ['mercado','Contenedores por mercado'], ['mercmant','Mercados'], ['gantt','Gantt por proyecto'], ['mant','Mantenedor de productos']];
   return `<div class="vistas">${ops.map(([v, t]) =>
     `<button class="btn btn-sm ${state.vista === v ? 'btn-primary' : 'btn-outline-dark'}" data-act="vista" data-v="${v}">${t}</button>`).join('')}${acciones ? `<div class="ms-auto d-flex gap-2 align-items-center">${acciones}</div>` : ''}</div>`;
 }
@@ -826,6 +834,7 @@ function resumenHTML() {
   if (state.vista === 'carga') return cargaHTML();
   if (state.vista === 'gantt') return ganttHTML();
   if (state.vista === 'mercado') return resumenMercado();
+  if (state.vista === 'mercmant') return mercadosMant();
   return state.vista === 'uds' ? resumenUds() : resumenMeses(state.vista);
 }
 // Vistas 1 y 2: meses (filas) × proyectos (columnas)
@@ -843,8 +852,7 @@ function opcionesVista() {
 function filtrosVistaHTML() {
   const { anios, paises } = opcionesVista();
   const selAnioV = `<select class="form-select form-select-sm" data-act="vAnio" style="width:auto"><option value="">Todos los años</option>${anios.map(a => `<option value="${a}" ${a === state.vAnio ? 'selected' : ''}>${a}</option>`).join('')}</select>`;
-  const mercadosUsados = MERCADOS.filter(([k]) => state.cotizaciones.some(c => mercadoDe(c.pais) === k));
-  const selMercV = `<select class="form-select form-select-sm" data-act="vMercado" style="width:auto"><option value="">Todos los mercados</option>${mercadosUsados.map(([k, t]) => `<option value="${k}" ${k === state.vMercado ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  const selMercV = `<select class="form-select form-select-sm" data-act="vMercado" style="width:auto"><option value="">Todos los mercados</option>${mercadosUsadosList().map(n => `<option value="${esc(n)}" ${n === state.vMercado ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   const selPaisV = `<select class="form-select form-select-sm" data-act="vPais" style="width:auto"><option value="">Todos los países</option>${paises.map(x => `<option value="${esc(x)}" ${x === state.vPais ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
   return selAnioV + selMercV + selPaisV;
 }
@@ -1013,12 +1021,12 @@ function datosMercado() {
   return Object.values(mapa).sort((a, b) => b.ctn - a.ctn || a.pais.localeCompare(b.pais, 'es'));
 }
 function filtrosTxt(conTipo) {
-  const partes = ['Año: ' + (state.vAnio || 'todos'), 'Mercado: ' + (NOMBRE_MERCADO[state.vMercado] || 'todos'), 'País de destino: ' + (state.vPais || 'todos')];
+  const partes = ['Año: ' + (state.vAnio || 'todos'), 'Mercado: ' + (state.vMercado || 'todos'), 'País de destino: ' + (state.vPais || 'todos')];
   if (conTipo) partes.push('Tipo de producto: ' + (state.famFiltro || 'todos'));
   return partes.join(' · ');
 }
 function sufijoArchivo(conTipo) {
-  return [state.vAnio, NOMBRE_MERCADO[state.vMercado], state.vPais, conTipo ? state.famFiltro : ''].filter(Boolean).map(t => t.replace(/[^\p{L}\p{N}]+/gu, '_')).join('_');
+  return [state.vAnio, state.vMercado, state.vPais, conTipo ? state.famFiltro : ''].filter(Boolean).map(t => t.replace(/[^\p{L}\p{N}]+/gu, '_')).join('_');
 }
 function resumenMercado() {
   const datos = datosMercado();
@@ -1055,6 +1063,97 @@ async function exportarMercado() {
   const suf = sufijoArchivo(false);
   XLSX.writeFile(wb, 'Contenedores_por_mercado' + (suf ? '_' + suf : '') + '.xlsx');
 }
+/* ---------- Mantenedor de mercados ---------- */
+let mercEstado = '';
+const paisesConocidos = () => [...new Set([...state.cotizaciones.map(c => (c.pais || '').trim()), ...mercados.flatMap(m => m.paises)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+function mercadosMant() {
+  const sinMerc = [...new Set(state.cotizaciones.map(c => (c.pais || '').trim()).filter(Boolean))]
+    .filter(p => mercadoDe(p) === 'Otros').sort((a, b) => a.localeCompare(b, 'es'));
+  const tarjetas = mercados.map((m, i) => `
+    <div class="card card-body border-0 shadow-sm" style="width:300px">
+      <div class="d-flex gap-2 mb-2">
+        <input class="form-control form-control-sm fw-bold" value="${esc(m.nombre)}" data-act="mercNombre" data-i="${i}">
+        <button class="btn btn-outline-danger btn-sm" data-act="mercEliminar" data-i="${i}" title="Eliminar mercado">×</button>
+      </div>
+      <div class="d-flex flex-wrap gap-1 mb-2">${m.paises.map(p => `<span class="badge text-bg-light border text-dark">${esc(p)} <button type="button" class="btn btn-link btn-sm p-0 ms-1 text-danger text-decoration-none" data-act="mercQuitarPais" data-i="${i}" data-p="${esc(p)}" title="Quitar">×</button></span>`).join('') || '<span class="hint">Sin países</span>'}</div>
+      <div class="input-group input-group-sm">
+        <input id="mercPais${i}" class="form-control" list="paisesConocidos" placeholder="Agregar país">
+        <button class="btn btn-outline-secondary" data-act="mercAgregarPais" data-i="${i}">Agregar</button>
+      </div>
+    </div>`).join('');
+  const opcionesMerc = mercados.map(m => `<option value="${esc(m.nombre)}">${esc(m.nombre)}</option>`).join('');
+  const sueltos = sinMerc.map(p => `<div class="d-flex align-items-center gap-2 mb-1"><span class="flex-grow-1">${esc(p)}</span>
+      <select class="form-select form-select-sm" style="width:auto" data-act="mercAsignar" data-p="${esc(p)}"><option value="">Asignar a…</option>${opcionesMerc}</select></div>`).join('')
+    || '<p class="hint mb-0">Todos los países tienen mercado.</p>';
+  return `
+    <div class="d-flex align-items-center gap-3 flex-wrap mb-3">
+      <h2 class="rt mb-0">Mercados</h2>
+      <button class="btn btn-primary btn-sm" data-act="mercGuardar">Guardar cambios</button>
+      <span class="hint">${esc(mercEstado)}</span>
+    </div>
+    <div class="d-flex flex-wrap gap-3 mb-3 align-items-start">
+      ${tarjetas}
+      <div class="card card-body border-0 shadow-sm" style="width:300px">
+        <label class="small mb-1">Nuevo mercado</label>
+        <div class="input-group input-group-sm"><input id="mercNuevo" class="form-control" placeholder="Nombre del mercado"><button class="btn btn-outline-secondary" data-act="mercAgregar">Agregar</button></div>
+      </div>
+    </div>
+    <div class="card card-body border-0 shadow-sm">
+      <h3 class="rt">Países sin mercado (van a Otros)</h3>
+      ${sueltos}
+    </div>
+    <datalist id="paisesConocidos">${paisesConocidos().map(p => `<option value="${esc(p)}">`).join('')}</datalist>`;
+}
+function mercCambio(msg) { setMercados(mercados); mercEstado = msg || 'Cambios sin guardar'; render(); }
+function mercQuitarDe(p) { mercados.forEach(m => { m.paises = m.paises.filter(x => sinTildes(x) !== sinTildes(p)); }); }
+function mercMover(p, nombre) {
+  mercQuitarDe(p);
+  const m = mercados.find(x => x.nombre === nombre);
+  if (m) m.paises.push(p.trim());
+  mercCambio();
+}
+function mercRenombrar(i, valor) {
+  const nuevo = (valor || '').trim(), actual = mercados[i];
+  if (!nuevo) { mercCambio('El nombre no puede quedar vacío'); return; }
+  if (mercados.some((m, k) => k !== i && sinTildes(m.nombre) === sinTildes(nuevo))) { mercCambio('Ya existe un mercado con ese nombre'); return; }
+  if (state.vMercado === actual.nombre) state.vMercado = nuevo;
+  actual.nombre = nuevo;
+  mercCambio();
+}
+async function mercEliminar(i) {
+  const m = mercados[i];
+  const ok = await dialogo({ titulo: 'Eliminar mercado', texto: `Se elimina "${m.nombre}". Sus países quedan sin mercado y van a Otros.`, aceptar: 'Eliminar', cancelar: 'Cancelar' });
+  if (!ok) return;
+  if (state.vMercado === m.nombre) state.vMercado = '';
+  mercados.splice(i, 1);
+  mercCambio();
+}
+function mercQuitarPais(i, p) { mercados[i].paises = mercados[i].paises.filter(x => sinTildes(x) !== sinTildes(p)); mercCambio(); }
+function mercAgregarPais(i) {
+  const inp = document.getElementById('mercPais' + i);
+  const p = ((inp && inp.value) || '').trim();
+  if (!p) return;
+  mercMover(p, mercados[i].nombre);
+}
+function mercAgregar() {
+  const inp = document.getElementById('mercNuevo');
+  const n = ((inp && inp.value) || '').trim();
+  if (!n) return;
+  if (mercados.some(m => sinTildes(m.nombre) === sinTildes(n))) { mercCambio('Ya existe un mercado con ese nombre'); return; }
+  mercados.push({ nombre: n, paises: [] });
+  mercCambio();
+}
+function mercGuardar() {
+  mercEstado = 'Guardando…'; render();
+  fetch(API, {
+    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ clave, accion: 'guardarMercados', lista: mercados })
+  })
+    .then(r => r.json())
+    .then(j => { if (!j.ok) throw new Error(j.error || 'error'); mercEstado = 'Guardado'; render(); })
+    .catch(() => { mercEstado = 'No se pudo guardar. Revisa la conexión y que la nueva versión de Apps Script esté publicada.'; render(); });
+}
+
 /* ---------- Mantenedor de productos ---------- */
 // Valor a mostrar en un campo: lo escrito (si hay cambio sin guardar) o lo de la hoja
 function mantValor(i, f) {
@@ -1185,6 +1284,8 @@ document.getElementById('main').addEventListener('change', e => {
   if (t.dataset.act === 'vAnio') { state.vAnio = t.value; render(); return; }
   if (t.dataset.act === 'vPais') { state.vPais = t.value; render(); return; }
   if (t.dataset.act === 'vMercado') { state.vMercado = t.value; state.vPais = ''; render(); return; }
+  if (t.dataset.act === 'mercNombre') { mercRenombrar(Number(t.dataset.i), t.value); return; }
+  if (t.dataset.act === 'mercAsignar') { if (t.value) mercMover(t.dataset.p, t.value); return; }
   if (t.dataset.act === 'famFiltro') { state.famFiltro = t.value; render(); return; }
   if (t.dataset.act === 'ganttColor') { state.ganttColor = t.value; render(); return; }
   if (t.dataset.act === 'ganttTodos') { state.ganttSel = t.checked ? null : new Set(); render(); return; }
@@ -1244,6 +1345,11 @@ document.getElementById('main').addEventListener('click', e => {
   if (act === 'vista') { state.vista = b.dataset.v; render(); return; }
   if (act === 'exportarMeses') { exportarMeses(state.vista); return; }
   if (act === 'exportarUds') { exportarUds(); return; }
+  if (act === 'mercEliminar') { mercEliminar(Number(b.dataset.i)); return; }
+  if (act === 'mercQuitarPais') { mercQuitarPais(Number(b.dataset.i), b.dataset.p); return; }
+  if (act === 'mercAgregarPais') { mercAgregarPais(Number(b.dataset.i)); return; }
+  if (act === 'mercAgregar') { mercAgregar(); return; }
+  if (act === 'mercGuardar') { mercGuardar(); return; }
   if (act === 'exportarMercado') { exportarMercado(); return; }
   if (act === 'newCot') {
     const nueva = { id: uid(), nueva: true, numero: '', anio: new Date().getFullYear(), estado: 'Abierta', origen: null, cliente: '', productos: [], rondas: rondasIniciales() };
