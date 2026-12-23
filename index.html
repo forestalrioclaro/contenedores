@@ -1080,7 +1080,8 @@ function resumenMercado() {
         <tbody>${cuerpo}</tbody>
         <tfoot><tr><td class="l">Total</td>${totMes.map(v => `<td>${cel(v)}</td>`).join('')}<td><b>${cel(total)}</b></td></tr></tfoot>
       </table>
-    </div></div>`;
+    </div></div>
+    <div class="hint mb-3">Cada mercado suma los países de destino que contiene. Los números son contenedores programados en cada mes, según la fecha de la ronda. Usa ▾ o ▸ en cada mercado para ver u ocultar sus países.</div>`;
 }
 // Descargas en Excel de los dos resúmenes, con los filtros activos
 async function exportarMercado() {
