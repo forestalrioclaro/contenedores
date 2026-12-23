@@ -814,10 +814,13 @@ function ganttHTML() {
       </div>
       <div class="hint mt-2">Los números son contenedores programados por semana. Despachado y saldo se ven en unidades.</div>
     </div>`;
-  // Encabezado en dos filas: año (celda combinada por años consecutivos) y fecha de cada semana
-  const anos = [];
-  semanas.forEach(s => { const y = s.slice(0, 4), u = anos[anos.length - 1]; if (u && u.y === y) u.n++; else anos.push({ y, n: 1 }); });
-  const cab = semanas.length ? `<thead><tr><th class="nom" rowspan="2" style="text-align:left;top:0">Proyecto</th>${anos.map(a => `<th colspan="${a.n}" style="top:0;height:24px;font-size:12px;font-weight:700;text-align:center;background:#D6F0E2;padding:3px 2px">${a.y}</th>`).join('')}</tr><tr>${semanas.map(s => `<th class="w" style="top:24px">${s.slice(8)}/${s.slice(5, 7)}</th>`).join('')}</tr></thead>` : '';
+  // Encabezado en tres filas: año, trimestre y fecha de cada semana (celdas combinadas por grupos consecutivos)
+  const agrupa = (lista, clave) => { const out = []; lista.forEach(x => { const k = clave(x), u = out[out.length - 1]; if (u && u.k === k) u.n++; else out.push({ k, n: 1 }); }); return out; };
+  const trimestre = s => 'T' + (Math.floor((+s.slice(5, 7) - 1) / 3) + 1);
+  const anos = agrupa(semanas, s => s.slice(0, 4));
+  const trims = agrupa(semanas, s => s.slice(0, 4) + trimestre(s));
+  const celdaG = (txt, n, top, alto, extra = '') => `<th colspan="${n}" style="top:${top}px;height:${alto}px;font-size:12px;font-weight:700;text-align:center;background:#D6F0E2;padding:2px;${extra}">${txt}</th>`;
+  const cab = semanas.length ? `<thead><tr><th class="nom" rowspan="3" style="text-align:left;top:0">Proyecto</th>${anos.map(a => celdaG(a.k, a.n, 0, 24)).join('')}</tr><tr>${trims.map(t => celdaG(t.k.slice(4), t.n, 24, 22, 'background:#E6F6EE;font-weight:500')).join('')}</tr><tr>${semanas.map(s => `<th class="w" style="top:46px">${s.slice(8)}/${s.slice(5, 7)}</th>`).join('')}</tr></thead>` : '';
   const cuerpo = filasMostrar.map(f => {
     const cerrada = f.c.estado === 'Cerrada';
     const celdas = semanas.map(s => {
