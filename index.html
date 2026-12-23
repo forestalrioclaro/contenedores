@@ -812,6 +812,7 @@ function ganttHTML() {
         <span><i style="background:${VERDE}"></i>Proyecto abierto</span>
         <span><i style="background:${GRIS}"></i>Proyecto cerrado</span>
       </div>
+      <div class="hint mt-2">Los números son contenedores programados por semana. Despachado y saldo se ven en unidades.</div>
     </div>`;
   const cab = semanas.length ? `<thead><tr><th class="nom" style="text-align:left">Proyecto</th>${semanas.map(s => `<th class="w">${s.slice(8)}/${s.slice(5, 7)}</th>`).join('')}</tr></thead>` : '';
   const cuerpo = filasMostrar.map(f => {
