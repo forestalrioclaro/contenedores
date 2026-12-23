@@ -918,7 +918,7 @@ async function generarPlanPDF(c) {
   // Datos
   const campos = [
     ['N° cotización', c.numero || '—'], ['Año', String(c.anio || '')], ['Cliente', c.cliente || '—'],
-    ['País de destino', c.pais || '—'], ['Estado', 'Pendiente de confirmación']
+    ['País de destino', c.pais || '—']
   ];
   campos.forEach(([k, v], i) => {
     const x = mx + (i % 3) * 92, y = 30 + Math.floor(i / 3) * 12;
