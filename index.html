@@ -816,7 +816,7 @@ function ganttHTML() {
     </div>`;
   // Encabezado en tres filas: año, trimestre y fecha de cada semana (celdas combinadas por grupos consecutivos)
   const agrupa = (lista, clave) => { const out = []; lista.forEach(x => { const k = clave(x), u = out[out.length - 1]; if (u && u.k === k) u.n++; else out.push({ k, n: 1 }); }); return out; };
-  const trimestre = s => 'T' + (Math.floor((+s.slice(5, 7) - 1) / 3) + 1);
+  const trimestre = s => 'Trimestre ' + String(Math.floor((+s.slice(5, 7) - 1) / 3) + 1).padStart(2, '0');
   const anos = agrupa(semanas, s => s.slice(0, 4));
   const trims = agrupa(semanas, s => s.slice(0, 4) + trimestre(s));
   const celdaG = (txt, n, top, alto, extra = '') => `<th colspan="${n}" style="top:${top}px;height:${alto}px;font-size:12px;font-weight:700;text-align:center;background:#D6F0E2;padding:2px;${extra}">${txt}</th>`;
