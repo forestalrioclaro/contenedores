@@ -735,7 +735,7 @@ function cargaHTML() {
 // Gantt: por semana y proyecto. Verde = proyecto abierto; gris = proyecto cerrado
 function ganttHTML() {
   const sel = state.ganttSel;
-  const visibles = state.cotizaciones.filter(c => !sel || sel.has(c.id));
+  const visibles = cotsVista().filter(c => !sel || sel.has(c.id));
   const filas = [];
   visibles.forEach(c => {
     const celdas = {};
@@ -762,11 +762,12 @@ function ganttHTML() {
   const tieneColor = (cerrada, v) => ({ abierto: !cerrada && (v.P + v.D) > 0, cerrado: cerrada && (v.P + v.D) > 0 });
   const celdaVisible = (cerrada, v) => modo === 'todos' || tieneColor(cerrada, v)[modo];
   const filasMostrar = filas.filter(f => modo === 'todos' || Object.values(f.celdas).some(v => celdaVisible(f.c.estado === 'Cerrada', v)));
-  const nSel = sel ? sel.size : state.cotizaciones.length;
-  const lista = state.cotizaciones.map(c => `<label><input type="checkbox" data-act="ganttFiltro" data-id="${esc(c.id)}" ${!sel || sel.has(c.id) ? 'checked' : ''}> N° ${esc(c.numero)} · ${esc(c.cliente) || '(sin cliente)'}${c.estado === 'Cerrada' ? ' (cerrada)' : ''}</label>`).join('');
+  const nSel = sel ? sel.size : cotsVista().length;
+  const lista = cotsVista().map(c => `<label><input type="checkbox" data-act="ganttFiltro" data-id="${esc(c.id)}" ${!sel || sel.has(c.id) ? 'checked' : ''}> N° ${esc(c.numero)} · ${esc(c.cliente) || '(sin cliente)'}${c.estado === 'Cerrada' ? ' (cerrada)' : ''}</label>`).join('');
   const filtro = `<div class="card card-body border-0 shadow-sm mb-3">
+      <div class="d-flex gap-2 flex-wrap mb-2">${filtrosVistaHTML()}</div>
       <details class="gantt-proy" ${state.ganttAbierto ? 'open' : ''}>
-        <summary>Proyectos: ${!sel ? 'todos' : nSel + ' de ' + state.cotizaciones.length}</summary>
+        <summary>Proyectos: ${!sel ? 'todos' : nSel + ' de ' + cotsVista().length}</summary>
         <label class="d-block mt-2 mb-1"><input type="checkbox" data-act="ganttTodos" ${!sel ? 'checked' : ''}> <b>Seleccionar todos</b></label>
         <div class="gantt-lista">${lista}</div>
       </details>
@@ -812,15 +813,19 @@ function opcionesVista() {
   const paises = [...new Set(state.cotizaciones.map(c => (c.pais || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   return { anios, paises };
 }
+// Selectores de año y país de destino (los mismos en todas las vistas de contenedores)
+function filtrosVistaHTML() {
+  const { anios, paises } = opcionesVista();
+  const selAnioV = `<select class="form-select form-select-sm" data-act="vAnio" style="width:auto"><option value="">Todos los años</option>${anios.map(a => `<option value="${a}" ${a === state.vAnio ? 'selected' : ''}>${a}</option>`).join('')}</select>`;
+  const selPaisV = `<select class="form-select form-select-sm" data-act="vPais" style="width:auto"><option value="">Todos los países</option>${paises.map(x => `<option value="${esc(x)}" ${x === state.vPais ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+  return selAnioV + selPaisV;
+}
 function resumenMeses(modo) {
   const cots = cotsVista();
   const meses = [...new Set(cots.flatMap(c => c.rondas.map(r => r.fecha.slice(0, 7))))].sort();
   const val = (c, k) => c.rondas.filter(r => r.fecha.slice(0, 7) === k)
     .reduce((s, r) => s + (r.ctn || 0), 0);
   const titulo = modo === 'prog' ? 'Contenedores programados' : 'Contenedores enviados';
-  const { anios, paises } = opcionesVista();
-  const selAnioV = `<select class="form-select form-select-sm" data-act="vAnio" style="width:auto"><option value="">Todos los años</option>${anios.map(a => `<option value="${a}" ${a === state.vAnio ? 'selected' : ''}>${a}</option>`).join('')}</select>`;
-  const selPaisV = `<select class="form-select form-select-sm" data-act="vPais" style="width:auto"><option value="">Todos los países</option>${paises.map(x => `<option value="${esc(x)}" ${x === state.vPais ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
   const cel = v => v ? fmt(v) : '–';
   const totCot = cots.map(c => meses.reduce((s, k) => s + val(c, k), 0));
   const gran = totCot.reduce((a, b) => a + b, 0);
@@ -840,8 +845,7 @@ function resumenMeses(modo) {
   return `
     <div class="d-flex align-items-center gap-3 flex-wrap mb-2">
       <h2 class="rt mb-0">${titulo}</h2>
-      ${selAnioV}
-      ${selPaisV}
+      ${filtrosVistaHTML()}
       <select class="form-select form-select-sm" data-act="mesSel" style="width:auto">${opciones}</select>
       <button class="btn btn-outline-secondary btn-sm" data-act="exportarMeses">Descargar Excel</button>
     </div>
@@ -893,7 +897,7 @@ function resumenUds() {
   const enFiltro = p => !f || p.familia === f;
   // Tipos del archivo de costos (campo PRODUCTO) + los que aparezcan en las cotizaciones
   const familias = tiposProducto();
-  const cotsV = state.cotizaciones.filter(c => c.productos.some(enFiltro));
+  const cotsV = cotsVista().filter(c => c.productos.some(enFiltro));
   const cols = [];
   cotsV.forEach(c => c.productos.filter(enFiltro).forEach(p => {
     const k = p.nombre + '|' + p.largo;
@@ -927,6 +931,7 @@ function resumenUds() {
     <div class="d-flex align-items-center gap-3 flex-wrap mb-2">
       <h2 class="rt mb-0">Unidades por producto</h2>
       <select class="form-select form-select-sm" data-act="famFiltro" style="width:auto">${opciones}</select>
+      ${filtrosVistaHTML()}
     </div>
     <div class="card card-body border-0 shadow-sm mb-3"><div class="wrap wrap-uds">
       <table class="table table-sm table-bordered align-middle mb-0">
