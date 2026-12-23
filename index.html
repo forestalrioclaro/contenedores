@@ -1444,6 +1444,17 @@ document.getElementById('lista').addEventListener('click', e => {
   if (el) { state.sel = el.dataset.id; state.vista = state.vista === 'plan' ? 'plan' : 'cot'; render(); }
 });
 
+// El botón "+ Nueva cotización" está en la barra lateral (aside), fuera de #main
+document.querySelector('aside').addEventListener('click', e => {
+  if (!e.target.closest('[data-act="newCot"]')) return;
+  const nueva = { id: uid(), nueva: true, numero: '', anio: new Date().getFullYear(), estado: 'Abierta', origen: null, cliente: '', productos: [], rondas: rondasIniciales() };
+  state.cotizaciones.push(nueva);
+  state.sel = nueva.id;
+  state.vista = 'cot';
+  guardarCot(nueva);
+  render();
+});
+
 document.getElementById('main').addEventListener('input', e => {
   if (e.target.id === 'mantBuscar') { state.mantQ = e.target.value; mantTabla(); }
 });
@@ -1535,14 +1546,6 @@ document.getElementById('main').addEventListener('click', e => {
     state.sel = plan.id;
     state.vista = 'plan';
     guardarCot(plan);
-    render(); return;
-  }
-  if (act === 'newCot') {
-    const nueva = { id: uid(), nueva: true, numero: '', anio: new Date().getFullYear(), estado: 'Abierta', origen: null, cliente: '', productos: [], rondas: rondasIniciales() };
-    state.cotizaciones.push(nueva);
-    state.sel = nueva.id;
-    state.vista = 'cot';
-    guardarCot(nueva);
     render(); return;
   }
   const c = cot();
