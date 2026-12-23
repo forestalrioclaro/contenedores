@@ -291,6 +291,13 @@ function dialogo({ titulo, texto, aceptar, cancelar }) {
   });
 }
 // Carga masiva desde el Excel "Listado Exportación": registra las cotizaciones vendidas de 2026 que faltan
+// Generador de PDF (jsPDF + autoTable), se carga solo al descargar
+function cargarGeneradorPDF() {
+  const cargar = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  if (window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API && window.jspdf.jsPDF.API.autoTable) return Promise.resolve();
+  return cargar('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js')
+    .then(() => cargar('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js'));
+}
 function cargarLectorExcel() {
   if (window.XLSX) return Promise.resolve();
   return new Promise((ok, no) => {
@@ -886,55 +893,59 @@ function planVacioHTML() {
       <button class="btn btn-primary btn-sm" data-act="crearPlan">Crear planificación</button>
     </div>`;
 }
-// PDF de la planificación: se abre en una ventana de impresión (Guardar como PDF)
-function generarPlanPDF(c) {
+// PDF de la planificación: descarga directa (sin encabezados ni fechas del navegador)
+async function generarPlanPDF(c) {
+  try { await cargarGeneradorPDF(); } catch (e) { alert('No se pudo cargar el generador de PDF. Revisa la conexión e inténtalo de nuevo.'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
   const P = c.productos;
   const dmy = f => f ? f.slice(8) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4) : '';
-  const hoyTxt = dmy(hoy());
+  const VERDE = [0, 178, 85], OSCURO = [10, 77, 42], GRIS = [90, 90, 90];
+  const mx = 14;
+  // Encabezado
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(...OSCURO);
+  doc.text('Planificación de despacho', mx, 18);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...GRIS);
+  doc.text('Forestal Río Claro', 297 - mx, 18, { align: 'right' });
+  doc.setDrawColor(...VERDE); doc.setLineWidth(0.8); doc.line(mx, 22, 297 - mx, 22);
+  // Datos
+  const campos = [
+    ['N° cotización', c.numero || '—'], ['Año', String(c.anio || '')], ['Fecha de emisión', dmy(hoy())],
+    ['Cliente', c.cliente || '—'], ['País de destino', c.pais || '—'], ['Estado', 'Pendiente de confirmación']
+  ];
+  campos.forEach(([k, v], i) => {
+    const x = mx + (i % 3) * 92, y = 30 + Math.floor(i / 3) * 12;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS); doc.text(k.toUpperCase(), x, y);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(30, 30, 30); doc.text(String(v), x, y + 5);
+  });
+  // Rondas
   const totProd = P.map(p => c.rondas.reduce((a, r) => a + progRonda(r, p), 0));
   const totCtn = c.rondas.reduce((a, r) => a + (r.ctn || 0), 0);
-  const filasR = c.rondas.map(r => `<tr><td class="l">${dmy(r.fecha)}</td><td>${esc(semanaISO(r.fecha))}</td><td>${fmt(r.ctn || 0)}</td>${P.map(p => `<td>${fmt(progRonda(r, p))}</td>`).join('')}<td><b>${fmt(P.reduce((a, p) => a + progRonda(r, p), 0))}</b></td></tr>`).join('')
-    || `<tr><td class="l" colspan="${P.length + 5}">Sin rondas</td></tr>`;
-  const filasP = P.map(p => `<tr><td class="l">${esc(p.familia || '')}</td><td class="l">${esc(p.nombre)}</td><td>${coma(p.largo)}</td><td>${fmt(p.pedido)}</td></tr>`).join('')
-    || '<tr><td class="l" colspan="4">Sin productos</td></tr>';
-  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Planificación ${esc(c.numero) || 'sin N°'} · ${esc(c.cliente)}</title>
-  <style>
-    body{font-family:Lato,Arial,sans-serif;color:#222;margin:28px;font-size:12px}
-    .cab{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #00B255;padding-bottom:8px;margin-bottom:14px}
-    h1{font-size:20px;margin:0;color:#0A4D2A}
-    .emp{font-size:12px;color:#666;font-weight:700}
-    .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 20px;margin-bottom:16px}
-    .meta span{display:block;font-size:10px;color:#666;text-transform:uppercase}
-    .meta b{font-size:13px}
-    h2{font-size:12px;margin:14px 0 6px;text-transform:uppercase;color:#333}
-    table{width:100%;border-collapse:collapse;margin-bottom:14px}
-    th,td{border:1px solid #cfd4d1;padding:5px 6px;text-align:right}
-    th{background:#EEF7F1;text-align:center;font-size:11px}
-    td.l,th.l{text-align:left}
-    tfoot td{font-weight:700;background:#F5F6F6}
-    @media print{body{margin:12mm}}
-  </style></head><body>
-    <div class="cab"><div><h1>Planificación de despacho</h1></div><div class="emp">Forestal Río Claro</div></div>
-    <div class="meta">
-      <div><span>N° cotización</span><b>${esc(c.numero) || '—'}</b></div>
-      <div><span>Año</span><b>${esc(c.anio)}</b></div>
-      <div><span>Fecha de emisión</span><b>${hoyTxt}</b></div>
-      <div><span>Cliente</span><b>${esc(c.cliente) || '—'}</b></div>
-      <div><span>País de destino</span><b>${esc(c.pais) || '—'}</b></div>
-      <div><span>Estado</span><b>Pendiente de confirmación</b></div>
-    </div>
-    <h2>Rondas de despacho</h2>
-    <table><thead><tr><th class="l">Fecha</th><th>N° semana</th><th>Contenedores</th>${P.map(p => `<th>${esc(p.familia || '')} ${esc(p.nombre)} x ${coma(p.largo)} mts</th>`).join('')}<th>Total unidades</th></tr></thead>
-      <tbody>${filasR}</tbody>
-      <tfoot><tr><td class="l" colspan="2">Total</td><td>${fmt(totCtn)}</td>${totProd.map(v => `<td>${fmt(v)}</td>`).join('')}<td>${fmt(totProd.reduce((a, b) => a + b, 0))}</td></tr></tfoot>
-    </table>
-    <h2>Productos</h2>
-    <table><thead><tr><th class="l">Producto</th><th class="l">Artículo</th><th>Largo (mts)</th><th>Unidades pedidas</th></tr></thead><tbody>${filasP}</tbody></table>
-  </body></html>`;
-  const w = window.open('', '_blank');
-  if (!w) { alert('El navegador bloqueó la ventana del PDF. Permite las ventanas emergentes de esta página.'); return; }
-  w.document.open(); w.document.write(html); w.document.close();
-  setTimeout(() => { w.focus(); w.print(); }, 300);
+  const headR = ['Fecha', 'N° semana', 'Contenedores', ...P.map(p => `${p.familia || ''} ${p.nombre} x ${coma(p.largo)} mts`), 'Total unidades'];
+  const bodyR = c.rondas.map(r => [dmy(r.fecha), semanaISO(r.fecha), fmt(r.ctn || 0), ...P.map(p => fmt(progRonda(r, p))), fmt(P.reduce((a, p) => a + progRonda(r, p), 0))]);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...OSCURO);
+  doc.text('RONDAS DE DESPACHO', mx, 56);
+  doc.autoTable({
+    startY: 59, head: [headR], body: bodyR.length ? bodyR : [['Sin rondas', '', '', ...P.map(() => ''), '']],
+    foot: [['Total', '', fmt(totCtn), ...totProd.map(v => fmt(v)), fmt(totProd.reduce((a, b) => a + b, 0))]],
+    theme: 'grid', styles: { fontSize: 9, cellPadding: 2, textColor: [30, 30, 30], lineColor: [207, 212, 209] },
+    headStyles: { fillColor: [238, 247, 241], textColor: [30, 30, 30], halign: 'center' },
+    footStyles: { fillColor: [245, 246, 246], textColor: [30, 30, 30], fontStyle: 'bold' },
+    columnStyles: { 0: { halign: 'left' }, 1: { halign: 'center' } }, margin: { left: mx, right: mx }
+  });
+  // Productos
+  const yP = doc.lastAutoTable.finalY + 10;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...OSCURO);
+  doc.text('PRODUCTOS', mx, yP);
+  doc.autoTable({
+    startY: yP + 3, head: [['Producto', 'Artículo', 'Largo (mts)', 'Unidades pedidas']],
+    body: P.length ? P.map(p => [p.familia || '', p.nombre, coma(p.largo), fmt(p.pedido)]) : [['Sin productos', '', '', '']],
+    theme: 'grid', styles: { fontSize: 9, cellPadding: 2, textColor: [30, 30, 30], lineColor: [207, 212, 209] },
+    headStyles: { fillColor: [238, 247, 241], textColor: [30, 30, 30], halign: 'center' },
+    columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right' } }, margin: { left: mx, right: mx }
+  });
+  const nombre = ['Planificacion', c.numero || 'sin_numero', c.cliente || ''].filter(Boolean).join('_').replace(/[^\p{L}\p{N}]+/gu, '_').replace(/_+$/, '');
+  doc.save(nombre + '.pdf');
 }
 function resumenHTML() {
   if (state.vista === 'carga') return cargaHTML();
