@@ -1021,17 +1021,21 @@ async function exportarUds() {
 /* ---------- Resúmenes por mercado y por cliente ---------- */
 // Contenedores por país de destino (usa año y país del filtro)
 function datosMercado() {
+  const meses = mesVistaActual() ? [mesVistaActual()] : mesesVista();
   const mapa = {};
-  const mes = mesVistaActual();
   cotsVista().forEach(c => {
-    const rondas = mes ? c.rondas.filter(r => r.fecha.slice(0, 7) === mes) : c.rondas;
-    if (mes && !rondas.length) return;
     const k = (c.pais || '').trim() || 'Sin país';
-    const g = mapa[k] = mapa[k] || { pais: k, cots: 0, ctn: 0 };
-    g.cots++;
-    g.ctn += rondas.reduce((a, r) => a + (r.ctn || 0), 0);
+    c.rondas.forEach(r => {
+      const m = r.fecha.slice(0, 7);
+      if (!meses.includes(m)) return;
+      const g = mapa[k] = mapa[k] || { pais: k, porMes: {}, ctn: 0 };
+      g.porMes[m] = (g.porMes[m] || 0) + (r.ctn || 0);
+      g.ctn += r.ctn || 0;
+    });
   });
-  return Object.values(mapa).sort((a, b) => b.ctn - a.ctn || a.pais.localeCompare(b.pais, 'es'));
+  const filas = Object.values(mapa).filter(f => f.ctn > 0).sort((a, b) => b.ctn - a.ctn || a.pais.localeCompare(b.pais, 'es'));
+  const totMes = meses.map(m => filas.reduce((a, f) => a + (f.porMes[m] || 0), 0));
+  return { meses, filas, totMes, total: totMes.reduce((a, b) => a + b, 0) };
 }
 function filtrosTxt(conTipo) {
   const partes = ['Año: ' + (state.vAnio || 'todos'), 'Mercado: ' + (state.vMercado || 'todos'), 'País de destino: ' + (state.vPais || 'todos')];
@@ -1042,10 +1046,10 @@ function sufijoArchivo(conTipo) {
   return [state.vAnio, state.vMercado, state.vPais, conTipo ? state.famFiltro : ''].filter(Boolean).map(t => t.replace(/[^\p{L}\p{N}]+/gu, '_')).join('_');
 }
 function resumenMercado() {
-  const datos = datosMercado();
-  const tot = datos.reduce((a, d) => ({ cots: a.cots + d.cots, ctn: a.ctn + d.ctn }), { cots: 0, ctn: 0 });
-  const filas = datos.map(d => `<tr><td class="l">${esc(d.pais)}</td><td>${fmt(d.cots)}</td><td><b>${fmt(d.ctn)}</b></td></tr>`).join('')
-    || '<tr><td colspan="3" class="l hint">Sin cotizaciones</td></tr>';
+  const { meses, filas, totMes, total } = datosMercado();
+  const cel = v => v ? fmt(v) : '–';
+  const cuerpo = filas.map(f => `<tr><td class="l">${esc(f.pais)}</td>${meses.map(m => `<td>${cel(f.porMes[m] || 0)}</td>`).join('')}<td><b>${fmt(f.ctn)}</b></td></tr>`).join('')
+    || `<tr><td colspan="${meses.length + 2}" class="l hint">Sin rondas</td></tr>`;
   const mesAct = mesVistaActual();
   const selMes = `<select class="form-select form-select-sm" data-act="vMes" style="width:auto"><option value="">Todos los meses</option>${mesesVista().map(k => `<option value="${k}" ${k === mesAct ? 'selected' : ''}>${mesTxt(k)}</option>`).join('')}</select>`;
   return `
@@ -1057,26 +1061,25 @@ function resumenMercado() {
     </div>
     <div class="card card-body border-0 shadow-sm mb-3"><div class="wrap">
       <table class="table table-sm table-bordered align-middle mb-0">
-        <thead><tr><th class="l">País de destino</th><th>N° cotizaciones</th><th>Contenedores</th></tr></thead>
-        <tbody>${filas}</tbody>
-        <tfoot><tr><td class="l">Total</td><td>${fmt(tot.cots)}</td><td><b>${fmt(tot.ctn)}</b></td></tr></tfoot>
+        <thead><tr><th class="l">País de destino</th>${meses.map(m => `<th>${mesTxt(m)}</th>`).join('')}<th>Total</th></tr></thead>
+        <tbody>${cuerpo}</tbody>
+        <tfoot><tr><td class="l">Total</td>${totMes.map(v => `<td>${cel(v)}</td>`).join('')}<td><b>${cel(total)}</b></td></tr></tfoot>
       </table>
     </div></div>`;
 }
 // Descargas en Excel de los dos resúmenes, con los filtros activos
 async function exportarMercado() {
   await cargarLectorExcel();
-  const datos = datosMercado();
-  const tot = datos.reduce((a, d) => ({ cots: a.cots + d.cots, ctn: a.ctn + d.ctn }), { cots: 0, ctn: 0 });
+  const { meses, filas, totMes, total } = datosMercado();
   const mesAct = mesVistaActual();
-  const filas = [
+  const hoja = [
     ['Filtros', filtrosTxt(false) + (mesAct ? ' · Mes: ' + mesTxt(mesAct) : '')],
-    ['País de destino', 'N° cotizaciones', 'Contenedores'],
-    ...datos.map(d => [d.pais, d.cots, d.ctn]),
-    ['Total', tot.cots, tot.ctn]
+    ['País de destino', ...meses.map(mesTxt), 'Total'],
+    ...filas.map(f => [f.pais, ...meses.map(m => f.porMes[m] || ''), f.ctn]),
+    ['Total', ...totMes.map(v => v || ''), total]
   ];
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(filas), 'Mercado');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(hoja), 'Mercado');
   const suf = [sufijoArchivo(false), mesAct.replace('-', '_')].filter(Boolean).join('_');
   XLSX.writeFile(wb, 'Contenedores_por_mercado' + (suf ? '_' + suf : '') + '.xlsx');
 }
